@@ -1,0 +1,16 @@
+/* highlight.js 토큰 색 (라이트/다크) */
+.hljs { color: var(--text); background: transparent; }
+.hljs-keyword, .hljs-selector-tag, .hljs-built_in, .hljs-type { color: #8a3ffc; }
+.hljs-string, .hljs-attr, .hljs-template-tag { color: #2f7d45; }
+.hljs-number, .hljs-literal { color: #b4531a; }
+.hljs-comment, .hljs-quote { color: var(--text-3); font-style: italic; }
+.hljs-title, .hljs-title.function_, .hljs-section { color: #2c6aa8; }
+.hljs-meta, .hljs-tag, .hljs-name { color: #8b6c1a; }
+.hljs-variable, .hljs-params { color: var(--text); }
+:root[data-theme='dark'] .hljs-keyword, :root[data-theme='dark'] .hljs-selector-tag,
+:root[data-theme='dark'] .hljs-built_in, :root[data-theme='dark'] .hljs-type { color: #c4a0ff; }
+:root[data-theme='dark'] .hljs-string, :root[data-theme='dark'] .hljs-attr { color: #8fd19e; }
+:root[data-theme='dark'] .hljs-number, :root[data-theme='dark'] .hljs-literal { color: #f2a36b; }
+:root[data-theme='dark'] .hljs-title, :root[data-theme='dark'] .hljs-title.function_,
+:root[data-theme='dark'] .hljs-section { color: #7db4ee; }
+:root[data-theme='dark'] .hljs-meta, :root[data-theme='dark'] .hljs-tag, :root[data-theme='dark'] .hljs-name { color: #d9b45a; }

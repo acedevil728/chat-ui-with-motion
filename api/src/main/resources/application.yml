@@ -1,0 +1,28 @@
+# Agent UI 백엔드 설정
+# 이 서버는 웹 UI 와 Agent 서비스 사이의 중계만 한다. LLM·DB·Splunk 연결 정보와 API 키는 여기에 두지 않는다.
+server:
+  port: ${PORT:8080}
+  shutdown: graceful
+
+spring:
+  application:
+    name: pht-agent-ui-api
+  threads:
+    virtual:
+      enabled: true        # SSE 중계는 연결당 스레드 하나를 오래 쓰므로 가상 스레드 사용
+
+agent:
+  base-url: ${AGENT_BASE_URL:http://localhost:8100}
+  connect-timeout: 3s
+  read-timeout: 30s        # JSON 요청 (분석 요청, 이력 조회 등)
+  max-input-chars: 65536   # 알람 입력 최대 길이
+
+ui:
+  # 빌드된 웹 UI(dist) 경로. 지정하면 이 서버가 화면까지 제공한다 (개발 중에는 Vite dev 서버 사용)
+  static-dir: ${UI_STATIC_DIR:}
+  # 개발 중 다른 출처(Vite dev 서버)에서 직접 호출할 때만 지정. 예: http://localhost:5173
+  cors-origins: ${UI_CORS_ORIGINS:}
+
+logging:
+  pattern:
+    level: "%5p [%X{requestId:-}]"
