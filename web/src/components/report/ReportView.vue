@@ -1,18 +1,22 @@
 <script setup lang="ts">
-// 최종 리포트. 본문은 정적으로 표시한다 (모션 없음, §7.9).
+// 최종 리포트 (범용). 본문은 Markdown(report_delta), 머리 요약·보조 섹션은 done.report(ReportDisplay).
+// 본문은 정적으로 표시한다 (모션 없음, §7.9).
 import { computed } from 'vue'
 import { refThrottled } from '@vueuse/core'
 import {
   IconAlertOctagon,
+  IconAlertTriangle,
   IconCircleCheck,
   IconHelpCircle,
   IconInfoCircle,
   IconLock,
-  IconListSearch,
+  IconListDetails,
+  IconUsersGroup,
 } from '@tabler/icons-vue'
 import type { AnalysisView } from '@/stores/reduce'
+import type { Tone } from '@/types/agent'
 import { renderReport } from '@/lib/markdown'
-import { CONFIDENCE_LABEL, VERDICT_LABEL, fmtTokens } from '@/lib/format'
+import { CONFIDENCE_LABEL, TONE_CHIP, fmtTokens } from '@/lib/format'
 import FeedbackBar from './FeedbackBar.vue'
 
 const props = defineProps<{ analysis: AnalysisView }>()
@@ -22,6 +26,7 @@ const text = computed(() => props.analysis.reportText)
 const throttled = refThrottled(text, 80)
 const streaming = computed(() => props.analysis.status === 'running')
 const report = computed(() => props.analysis.report)
+const summary = computed(() => report.value?.summary)
 
 const html = computed(() =>
   renderReport(streaming.value ? throttled.value : text.value, {
@@ -30,21 +35,17 @@ const html = computed(() =>
   }),
 )
 
-const top = computed(() => report.value?.root_cause_candidates[0])
-const others = computed(() => report.value?.root_cause_candidates.slice(1) ?? [])
-const verdictIcon = computed(() => {
-  switch (report.value?.verdict) {
-    case 'fault':
-      return IconAlertOctagon
-    case 'noise':
-      return IconCircleCheck
-    case 'normal_reason':
-      return IconInfoCircle
-    default:
-      return IconHelpCircle
-  }
-})
-const confLevel = computed(() => ({ high: 3, medium: 2, low: 1 })[top.value?.confidence ?? 'low'])
+const TONE_ICON: Record<Tone, unknown> = {
+  fault: IconAlertOctagon,
+  warn: IconAlertTriangle,
+  ok: IconCircleCheck,
+  info: IconInfoCircle,
+  neutral: IconHelpCircle,
+}
+const tone = computed<Tone>(() => summary.value?.badge?.tone ?? 'neutral')
+const confLevel = computed(() => ({ high: 3, medium: 2, low: 1 })[summary.value?.confidence ?? 'low'])
+const contributors = computed(() => report.value?.contributors ?? [])
+const trace = computed(() => report.value?.trace)
 
 function onClick(e: MouseEvent) {
   const el = (e.target as HTMLElement).closest<HTMLElement>('.ev-ref')
@@ -54,29 +55,28 @@ function onClick(e: MouseEvent) {
 
 <template>
   <article class="report">
-    <header v-if="report" class="verdict" :class="report.verdict">
+    <header v-if="summary" class="verdict" :class="tone">
       <div class="v-top">
-        <span class="v-badge">
-          <component :is="verdictIcon" :size="16" :stroke-width="2.2" />
-          {{ VERDICT_LABEL[report.verdict] }}
+        <span v-if="summary.badge" class="v-badge">
+          <component :is="TONE_ICON[tone]" :size="16" :stroke-width="2.2" />
+          {{ summary.badge.label }}
         </span>
-        <span v-if="report.no_action_needed" class="chip ok">조치 불필요</span>
-        <span class="code mono">{{ report.alarm.code }}</span>
-        <span v-if="!report.definition.registered" class="chip warn">마스터 미등록</span>
+        <span v-for="c in summary.chips ?? []" :key="c.label" class="chip" :class="TONE_CHIP[c.tone]">{{ c.label }}</span>
+        <span v-if="summary.subject" class="code mono">{{ summary.subject }}</span>
       </div>
-      <p v-if="top" class="cause">{{ top.cause }}</p>
-      <div v-if="top" class="v-meta">
-        <span class="mono cat">{{ top.category }}</span>
-        <span class="conf" :title="`신뢰도 ${CONFIDENCE_LABEL[top.confidence]}`">
+      <p v-if="summary.headline" class="cause">{{ summary.headline }}</p>
+      <div v-if="summary.tag || summary.confidence || summary.evidence?.length" class="v-meta">
+        <span v-if="summary.tag" class="mono cat">{{ summary.tag }}</span>
+        <span v-if="summary.confidence" class="conf" :title="`신뢰도 ${CONFIDENCE_LABEL[summary.confidence]}`">
           신뢰도
           <span class="meter" aria-hidden="true">
             <i v-for="n in 3" :key="n" :class="{ on: n <= confLevel }" />
           </span>
-          {{ CONFIDENCE_LABEL[top.confidence] }}
+          {{ CONFIDENCE_LABEL[summary.confidence] }}
         </span>
-        <span class="refs">
+        <span v-if="summary.evidence?.length" class="refs">
           근거
-          <button v-for="id in top.evidence" :key="id" type="button" class="ev-ref" @click="emit('evidence', id)">
+          <button v-for="id in summary.evidence" :key="id" type="button" class="ev-ref" @click="emit('evidence', id)">
             {{ id }}
           </button>
         </span>
@@ -86,34 +86,29 @@ function onClick(e: MouseEvent) {
     <div class="md" :class="{ streaming }" @click="onClick" v-html="html" />
 
     <template v-if="report">
-      <section v-if="others.length" class="extra">
-        <h4>다른 원인 후보</h4>
+      <section v-for="sec in report.sections ?? []" :key="sec.title" class="extra">
+        <h4><IconListDetails :size="15" /> {{ sec.title }}</h4>
         <ul>
-          <li v-for="c in others" :key="c.rank">
-            <span class="rank">{{ c.rank }}</span>
-            {{ c.cause }}
-            <span class="chip muted">{{ CONFIDENCE_LABEL[c.confidence] }}</span>
-          </li>
+          <li v-for="(it, k) in sec.items" :key="k">{{ it }}</li>
         </ul>
       </section>
-      <section v-if="report.need_check.length" class="extra">
-        <h4><IconListSearch :size="15" /> 추가 확인 사항</h4>
-        <ul>
-          <li v-for="(c, i) in report.need_check" :key="i">{{ c }}</li>
-        </ul>
-      </section>
-      <p v-if="report.masking.length" class="mask-note">
-        <IconLock :size="14" />
-        Recipe ID {{ report.masking.length }}건은 LLM에
-        <code v-for="m in report.masking" :key="m.token">{{ m.token }}</code>
-        토큰으로만 전달됐고, 화면에서만 원래 값으로 복원했습니다.
+      <p v-for="(n, k) in report.notices ?? []" :key="k" class="notice-line" :class="n.tone">
+        <IconLock v-if="report.masking?.length && k === 0" :size="14" />
+        {{ n.text }}
       </p>
-      <footer class="trace mono">
-        <span>{{ report.trace.model }}</span>
-        <span>Tool {{ report.trace.tool_calls }}회</span>
-        <span>{{ report.trace.elapsed_sec.toFixed(1) }}s</span>
-        <span>
-          토큰 입력 {{ fmtTokens(report.trace.input_tokens) }} / 출력 {{ fmtTokens(report.trace.output_tokens) }}
+      <section v-if="contributors.length > 1" class="contrib">
+        <IconUsersGroup :size="15" />
+        <span>함께 처리한 Agent</span>
+        <span v-for="c in contributors" :key="c.id" class="chip muted" :title="c.role">
+          {{ c.name }}<template v-if="c.role"> · {{ c.role }}</template>
+        </span>
+      </section>
+      <footer v-if="trace" class="trace mono">
+        <span v-if="trace.model">{{ trace.model }}</span>
+        <span v-if="trace.tool_calls != null">Tool {{ trace.tool_calls }}회</span>
+        <span v-if="trace.elapsed_sec != null">{{ trace.elapsed_sec.toFixed(1) }}s</span>
+        <span v-if="trace.input_tokens != null">
+          토큰 입력 {{ fmtTokens(trace.input_tokens) }} / 출력 {{ fmtTokens(trace.output_tokens ?? 0) }}
         </span>
       </footer>
       <FeedbackBar :analysis="analysis" />
@@ -140,15 +135,15 @@ function onClick(e: MouseEvent) {
   --tone: var(--fail);
   --tone-soft: var(--fail-soft);
 }
-.verdict.noise {
+.verdict.ok {
   --tone: var(--ok);
   --tone-soft: var(--ok-soft);
 }
-.verdict.normal_reason {
+.verdict.info {
   --tone: var(--info);
   --tone-soft: var(--info-soft);
 }
-.verdict.pending {
+.verdict.warn {
   --tone: var(--warn);
   --tone-soft: var(--warn-soft);
 }
@@ -308,20 +303,33 @@ function onClick(e: MouseEvent) {
   font-size: 11px;
   font-weight: 700;
 }
-.mask-note {
+.notice-line {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 6px;
   margin: 0;
   padding: 8px 10px;
   border-radius: var(--radius-sm);
-  background: var(--accent-soft);
-  color: var(--accent-ink);
+  background: var(--surface-2);
+  color: var(--text-2);
   font-size: 12.5px;
 }
-.mask-note code {
-  font-weight: 600;
+.notice-line.warn {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.notice-line.fault {
+  background: var(--fail-soft);
+  color: var(--fail);
+}
+.contrib {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--text-2);
 }
 .trace {
   display: flex;

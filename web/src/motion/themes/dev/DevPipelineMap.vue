@@ -1,52 +1,77 @@
 <script setup lang="ts">
-// 개발자 테마 진행 맵: 가운데 Agent 허브와 6개 대상(코드·로그·DB·서버·사례·리포트) 시스템 다이어그램.
-// - 진행 중인 단계: 허브↔대상 사이를 요청·응답 패킷이 오가고, 대상마다 작업 모션 (DB 행 스캔, 로그 스크롤, CPU 막대, 테스트 통과 등)
-// - 끝난 단계: 연결선·테두리가 상태 색(완료/이상/원인)으로 고정
-// 'definition'(알람 정의 조회) 단계는 허브 자체의 링으로 표시한다.
+// 개발자 테마 진행 맵: 가운데 Agent 허브와, step 수만큼 둘러싼 대상 노드의 시스템 다이어그램.
+// - step 수·이름은 Agent 마다 다르다 → 원 위에 N개 균등 배치. 아이콘·작업 모션은 step.kind 로 고른다.
+// - 진행 중인 step: 허브↔노드 사이를 요청·응답 패킷이 오가고, 노드에서 종류별 작업 모션 (DB 행 스캔, 로그 스크롤, 테스트 통과 등)
+// - 끝난 step: 연결선·테두리가 상태 색(완료/주의/문제)으로 고정
+// - 위임 step(kind=delegate, A2A): 겹친 상자로 그리고 다른 Agent 로 패킷이 나간다
 import { computed } from 'vue'
-import type { PhaseKey, StepStatus } from '@/types/agent'
+import type { StepKind, StepStatus } from '@/types/agent'
 import { useReducedMotion } from '@/composables/reducedMotion'
 import type { ProgressMapProps } from '../../types'
 
 const props = withDefaults(defineProps<ProgressMapProps>(), { size: 140 })
 const reduced = useReducedMotion()
 
-type Kind = 'code' | 'log' | 'db' | 'server' | 'search' | 'test'
-const NODES: { phase: PhaseKey; kind: Kind; label: string }[] = [
-  { phase: 'code', kind: 'code', label: '코드' },
-  { phase: 'splunk', kind: 'log', label: '로그' },
-  { phase: 'db', kind: 'db', label: 'DB' },
-  { phase: 'resource', kind: 'server', label: '서버' },
-  { phase: 'cases', kind: 'search', label: '사례' },
-  { phase: 'report', kind: 'test', label: '리포트' },
-]
 const C = 80
-const R = 54
+type Icon = 'code' | 'log' | 'db' | 'server' | 'search' | 'test' | 'llm' | 'delegate' | 'report' | 'generic'
+const ICON_OF: Record<StepKind, Icon> = {
+  lookup: 'search',
+  code: 'code',
+  log: 'log',
+  db: 'db',
+  server: 'server',
+  search: 'search',
+  test: 'test',
+  llm: 'llm',
+  delegate: 'delegate',
+  report: 'report',
+  generic: 'generic',
+}
 
-const statusOf = (phase: PhaseKey): StepStatus => props.steps.find((s) => s.phase === phase)?.status ?? 'pending'
+const layout = computed(() => {
+  const n = Math.max(props.steps.length, 1)
+  const compact = n > 8
+  return { n, R: compact ? 58 : 54, w: compact ? 24 : 30, h: compact ? 20 : 24, compact }
+})
 
-const nodes = computed(() =>
-  NODES.map((n, i) => {
-    const a = ((-90 + i * 60) * Math.PI) / 180
-    const x = C + Math.cos(a) * R
-    const y = C + Math.sin(a) * R
-    // 라벨: 좌우 노드는 박스 바깥 옆, 위·아래 노드는 박스 바깥 위·아래
-    const side = Math.abs(Math.cos(a)) > 0.3
-    const anchor = side ? (Math.cos(a) > 0 ? 'start' : 'end') : 'middle'
-    const lx = side ? x + Math.sign(Math.cos(a)) * 18 : x
-    const ly = side ? y + 3 : y + Math.sign(Math.sin(a)) * 19 + 3
-    const status = statusOf(n.phase)
-    const active = props.activePhase === n.phase && props.state === 'running'
-    // 허브 가장자리 → 노드 가장자리
-    const sx = C + Math.cos(a) * 19
-    const sy = C + Math.sin(a) * 19
-    const ex = C + Math.cos(a) * (R - 14)
-    const ey = C + Math.sin(a) * (R - 14)
-    return { ...n, x, y, lx, ly, anchor, status, active, path: `M${sx.toFixed(1)} ${sy.toFixed(1)} L${ex.toFixed(1)} ${ey.toFixed(1)}` }
-  }),
-)
-const hubStatus = computed(() => statusOf('definition'))
+const nodes = computed(() => {
+  const { n, R, w, h } = layout.value
+  return props.steps.map((st, i) => {
+    const a = ((-90 + (i * 360) / n) * Math.PI) / 180
+    const cos = Math.cos(a)
+    const sin = Math.sin(a)
+    const x = C + cos * R
+    const y = C + sin * R
+    const side = Math.abs(cos) > 0.3
+    const anchor = side ? (cos > 0 ? 'start' : 'end') : 'middle'
+    const lx = side ? x + Math.sign(cos) * (w / 2 + 3) : x
+    const ly = side ? y + 3 : y + Math.sign(sin) * (h / 2 + 7) + 3
+    const sx = C + cos * 19
+    const sy = C + sin * 19
+    // 노드 상자 가장자리까지
+    const edge = Math.min(w / 2 / Math.max(Math.abs(cos), 0.01), h / 2 / Math.max(Math.abs(sin), 0.01))
+    const ex = x - cos * edge
+    const ey = y - sin * edge
+    const status: StepStatus = st.status
+    const active = props.activeStep === st.key && props.state === 'running'
+    const label = st.short ?? (st.title ?? st.key).slice(0, 4)
+    return {
+      ...st,
+      x,
+      y,
+      lx,
+      ly,
+      anchor,
+      status,
+      active,
+      label,
+      icon: ICON_OF[st.kind ?? 'generic'] ?? 'generic',
+      path: `M${sx.toFixed(1)} ${sy.toFixed(1)} L${ex.toFixed(1)} ${ey.toFixed(1)}`,
+    }
+  })
+})
 const running = computed(() => props.state === 'running')
+const scale = computed(() => layout.value.w / 30)
 </script>
 
 <template>
@@ -57,10 +82,10 @@ const running = computed(() => props.state === 'running')
     :height="size"
     viewBox="-6 -6 172 172"
     role="img"
-    :aria-label="`진행 ${Math.round(progress * 100)}%`"
+    :aria-label="`진행 ${Math.round(progress * 100)}% · ${steps.length}단계`"
   >
     <!-- 연결선 + 패킷 -->
-    <g v-for="n in nodes" :key="`e-${n.phase}`" class="edge" :class="[n.status, { active: n.active }]">
+    <g v-for="n in nodes" :key="`e-${n.key}`" class="edge" :class="[n.status, { active: n.active }]">
       <path :d="n.path" class="wire" />
       <template v-if="n.active && !reduced">
         <circle r="2.6" class="pkt out">
@@ -73,7 +98,7 @@ const running = computed(() => props.state === 'running')
     </g>
 
     <!-- 허브 (Agent) -->
-    <g class="hub" :class="[hubStatus, { spin: running }]">
+    <g class="hub" :class="{ spin: running }">
       <rect x="62" y="62" width="36" height="36" rx="9" class="hub-box" />
       <g class="gear">
         <path
@@ -84,19 +109,26 @@ const running = computed(() => props.state === 'running')
       </g>
     </g>
 
-    <!-- 대상 노드 -->
-    <g v-for="n in nodes" :key="n.phase" class="node" :class="[n.status, n.kind, { active: n.active }]"
-       :transform="`translate(${n.x.toFixed(1)} ${n.y.toFixed(1)})`">
+    <!-- 노드 -->
+    <g
+      v-for="n in nodes"
+      :key="n.key"
+      class="node"
+      :class="[n.status, n.icon, { active: n.active }]"
+      :transform="`translate(${n.x.toFixed(1)} ${n.y.toFixed(1)}) scale(${scale})`"
+    >
+      <title>{{ n.title ?? n.key }}{{ n.agent ? ` · ${n.agent.name}` : '' }}</title>
+      <!-- 위임(A2A): 다른 Agent 를 뜻하는 겹친 상자 -->
+      <rect v-if="n.icon === 'delegate'" x="-12" y="-15" width="30" height="24" rx="5" class="box ghost" />
       <rect x="-15" y="-12" width="30" height="24" rx="5" class="box" />
-      <!-- 코드: 줄이 타이핑됨 -->
-      <g v-if="n.kind === 'code'" class="ic">
+
+      <g v-if="n.icon === 'code'" class="ic">
         <path d="M-10 -1l-2.5 2.5 2.5 2.5M10 -1l2.5 2.5-2.5 2.5" class="stroke" />
         <rect x="-8" y="-6" width="13" height="2" rx="1" class="bar t1" />
         <rect x="-6" y="-1" width="11" height="2" rx="1" class="bar t2" />
         <rect x="-8" y="4" width="9" height="2" rx="1" class="bar t3" />
       </g>
-      <!-- 로그: 줄이 위로 흐름 -->
-      <g v-else-if="n.kind === 'log'" class="ic">
+      <g v-else-if="n.icon === 'log'" class="ic">
         <g class="scroll">
           <g v-for="k in 6" :key="k" :transform="`translate(0 ${-9 + (k - 1) * 4.5})`">
             <circle cx="-9" cy="0" r="1" :class="k % 3 === 0 ? 'lv-warn' : 'lv'" />
@@ -104,37 +136,54 @@ const running = computed(() => props.state === 'running')
           </g>
         </g>
       </g>
-      <!-- DB: 원통 + 행 스캔 (쿼리) -->
-      <g v-else-if="n.kind === 'db'" class="ic">
+      <g v-else-if="n.icon === 'db'" class="ic">
         <path d="M-8 -6v12c0 1.7 3.6 3 8 3s8-1.3 8-3v-12" class="stroke fillbg" />
         <ellipse cx="0" cy="-6" rx="8" ry="3" class="stroke fillbg" />
         <rect x="-7" y="-1.6" width="14" height="2" class="row r1" />
         <rect x="-7" y="1.6" width="14" height="2" class="row r2" />
         <rect x="-7" y="4.8" width="14" height="2" class="row r3" />
       </g>
-      <!-- 서버: CPU·메모리 막대 -->
-      <g v-else-if="n.kind === 'server'" class="ic">
+      <g v-else-if="n.icon === 'server'" class="ic">
         <rect x="-9" y="-1" width="4" height="9" class="mbar m1" />
         <rect x="-2" y="-5" width="4" height="13" class="mbar m2" />
         <rect x="5" y="-3" width="4" height="11" class="mbar m3" />
         <path d="M-11 8.5h22" class="stroke" />
       </g>
-      <!-- 사례 검색: 돋보기 -->
-      <g v-else-if="n.kind === 'search'" class="ic">
+      <g v-else-if="n.icon === 'search'" class="ic">
         <rect x="-9" y="-6" width="12" height="2" rx="1" class="bar" />
         <rect x="-9" y="-1" width="9" height="2" rx="1" class="bar" />
         <rect x="-9" y="4" width="11" height="2" rx="1" class="bar" />
         <g class="lens">
-          <circle cx="3" cy="-1" r="4" class="stroke lens-c" />
+          <circle cx="3" cy="-1" r="4" class="stroke fillbg" />
           <path d="M6 2l3.5 3.5" class="stroke" />
         </g>
       </g>
-      <!-- 리포트: 테스트 실행 (칸이 차례로 통과) -->
-      <g v-else class="ic">
+      <g v-else-if="n.icon === 'test'" class="ic">
         <rect v-for="k in 4" :key="k" :x="-10 + (k - 1) * 5.4" y="-6" width="4" height="4" rx="1" class="tc" :class="`tc${k}`" />
         <rect x="-10" y="1" width="20" height="2" rx="1" class="bar" />
         <rect x="-10" y="5" width="13" height="2" rx="1" class="bar" />
       </g>
+      <g v-else-if="n.icon === 'llm'" class="ic">
+        <path d="M-10 -7h20v10h-12l-4 4v-4h-4z" class="stroke fillbg" />
+        <circle v-for="k in 3" :key="k" :cx="-5 + (k - 1) * 5" cy="-2" r="1.4" class="dotp" :class="`d${k}`" />
+      </g>
+      <g v-else-if="n.icon === 'delegate'" class="ic">
+        <circle cx="-6" cy="0" r="3.4" class="stroke fillbg" />
+        <circle cx="7" cy="0" r="3.4" class="stroke fillbg" />
+        <path d="M-2 0h5" class="stroke arrow" />
+        <path d="M1.5 -2l2 2-2 2" class="stroke arrow" />
+      </g>
+      <g v-else-if="n.icon === 'report'" class="ic">
+        <path d="M-7 -8h10l4 4v12h-14z" class="stroke fillbg" />
+        <rect x="-4.5" y="-3" width="8" height="1.6" rx="0.8" class="bar t1" />
+        <rect x="-4.5" y="0.5" width="9" height="1.6" rx="0.8" class="bar t2" />
+        <rect x="-4.5" y="4" width="6" height="1.6" rx="0.8" class="bar t3" />
+      </g>
+      <g v-else class="ic">
+        <circle cx="0" cy="0" r="5" class="stroke ring" />
+        <circle cx="0" cy="0" r="1.6" class="bar" />
+      </g>
+
       <!-- 상태 배지 -->
       <g v-if="n.status === 'ok' || n.status === 'warn' || n.status === 'fail'" transform="translate(13 -10)">
         <circle r="4.2" class="badge" />
@@ -144,10 +193,12 @@ const running = computed(() => props.state === 'running')
       </g>
     </g>
 
-    <!-- 라벨 -->
-    <text v-for="n in nodes" :key="`l-${n.phase}`" :x="n.lx" :y="n.ly" :text-anchor="n.anchor" class="label" :class="n.status">
-      {{ n.label }}
-    </text>
+    <!-- 라벨 (많으면 생략, 노드 title 로 확인) -->
+    <template v-if="!layout.compact">
+      <text v-for="n in nodes" :key="`l-${n.key}`" :x="n.lx" :y="n.ly" :text-anchor="n.anchor" class="label" :class="n.status">
+        {{ n.label }}
+      </text>
+    </template>
   </svg>
 </template>
 
@@ -199,17 +250,13 @@ const running = computed(() => props.state === 'running')
   stroke: var(--border-strong);
   stroke-width: 1.5;
 }
-.hub.running .hub-box,
 .spin .hub-box {
   stroke: var(--accent);
 }
-.hub.ok .hub-box {
+.done .hub-box {
   stroke: var(--ok);
 }
-.hub.warn .hub-box {
-  stroke: var(--warn);
-}
-.hub.fail .hub-box {
+.error .hub-box {
   stroke: var(--fail);
 }
 .gear {
@@ -236,9 +283,14 @@ const running = computed(() => props.state === 'running')
   stroke: var(--border-strong);
   stroke-width: 1.3;
 }
+.box.ghost {
+  fill: var(--surface-2);
+}
 .node.active .box {
   stroke: var(--accent);
   stroke-width: 1.8;
+}
+.node.active .box:not(.ghost) {
   fill: var(--accent-soft);
 }
 .node.ok .box {
@@ -273,10 +325,9 @@ const running = computed(() => props.state === 'running')
   fill: var(--surface);
 }
 .bar,
-.mbar {
-  fill: currentColor;
-}
-.lv {
+.mbar,
+.lv,
+.dotp {
   fill: currentColor;
 }
 .lv-warn {
@@ -295,9 +346,11 @@ const running = computed(() => props.state === 'running')
   fill: var(--ok);
   stroke: var(--ok);
 }
+.arrow {
+  stroke: var(--accent);
+}
 .badge {
   fill: var(--surface);
-  stroke-width: 1.2;
 }
 .ok .badge {
   fill: var(--ok);
@@ -328,11 +381,13 @@ const running = computed(() => props.state === 'running')
 .label.fail {
   fill: var(--text-2);
 }
-/* ---- 노드별 작업 모션 (진행 중일 때만) ---- */
+/* ---- 종류별 작업 모션 (진행 중일 때만) ---- */
 .bar,
 .mbar,
 .lens,
-.scroll {
+.scroll,
+.dotp,
+.ring {
   transform-box: fill-box;
 }
 .active .t1,
@@ -391,6 +446,23 @@ const running = computed(() => props.state === 'running')
 .active .tc4 {
   animation-delay: 1.2s;
 }
+.active .dotp {
+  fill: var(--accent);
+  animation: bounce 1s ease-in-out infinite;
+}
+.active .d2 {
+  animation-delay: 0.15s;
+}
+.active .d3 {
+  animation-delay: 0.3s;
+}
+.active .arrow {
+  animation: nudge 0.8s ease-in-out infinite alternate;
+}
+.active .ring {
+  transform-origin: center;
+  animation: pulse 1.2s ease-in-out infinite;
+}
 @keyframes type {
   0% {
     transform: scaleX(0.15);
@@ -437,6 +509,29 @@ const running = computed(() => props.state === 'running')
   50%,
   100% {
     fill: var(--ok);
+  }
+}
+@keyframes bounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-2px);
+  }
+}
+@keyframes nudge {
+  from {
+    transform: translateX(-1px);
+  }
+  to {
+    transform: translateX(1.5px);
+  }
+}
+@keyframes pulse {
+  50% {
+    transform: scale(1.25);
+    opacity: 0.6;
   }
 }
 @media (prefers-reduced-motion: reduce) {

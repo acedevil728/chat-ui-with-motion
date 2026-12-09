@@ -2,32 +2,49 @@
 import { computed, ref, watch } from 'vue'
 import { IconChevronDown } from '@tabler/icons-vue'
 import type { AnalysisView } from '@/stores/reduce'
-import { completedSteps } from '@/stores/reduce'
-import type { PhaseKey } from '@/types/agent'
-import { PHASES } from '@/types/agent'
+import { completedSteps, progressOf, topSteps } from '@/stores/reduce'
 import { useMotionTheme } from '@/motion/useMotionTheme'
-import type { RunState } from '@/motion/types'
+import type { RunState, StepState } from '@/motion/types'
 import StepList from './StepList.vue'
 
 const props = defineProps<{ analysis: AnalysisView }>()
-const emit = defineEmits<{ selectPhase: [phase: PhaseKey] }>()
+const emit = defineEmits<{ selectStep: [step: string] }>()
 
 const done = computed(() => completedSteps(props.analysis))
-const progress = computed(() => (props.analysis.status === 'done' ? 1 : done.value / PHASES.length))
+const total = computed(() => topSteps(props.analysis).length)
+const progress = computed(() => progressOf(props.analysis))
 const running = computed(() => props.analysis.status === 'running')
-const runState = computed<RunState>(() =>
-  running.value ? 'running' : props.analysis.status === 'done' ? 'done' : 'error',
-)
-const activePhase = computed(() => props.analysis.steps.find((x) => x.status === 'running')?.phase)
+const runState = computed<RunState>(() => {
+  switch (props.analysis.status) {
+    case 'running':
+      return 'running'
+    case 'done':
+      return 'done'
+    case 'input_required':
+      return 'idle'
+    default:
+      return 'error'
+  }
+})
 const { theme } = useMotionTheme()
-const current = computed(() => {
-  const s = props.analysis.steps.find((x) => x.status === 'running')
-  return s ? PHASES.find((p) => p.key === s.phase)!.title : undefined
+
+/** 진행 중인 step (하위 step 이 진행 중이면 그것) */
+const currentStep = computed(() => {
+  const r = props.analysis.steps.filter((x) => x.status === 'running')
+  return r.find((x) => x.parent) ?? r[0]
+})
+/** 모션 테마에는 최상위 step 만 (하위 step 은 부모의 진행으로 표시) */
+const motionSteps = computed<StepState[]>(() =>
+  topSteps(props.analysis).map((s) => ({ key: s.key, status: s.status, title: s.title, short: s.short, kind: s.kind, agent: s.agent })),
+)
+const activeStep = computed(() => {
+  const c = currentStep.value
+  return c?.parent ?? c?.key
 })
 const toolCalls = computed(() => props.analysis.steps.reduce((n, s) => n + s.tool_calls.length, 0))
 const evidenceCount = computed(() => {
   const m: Record<string, number> = {}
-  for (const e of props.analysis.evidence) m[e.phase] = (m[e.phase] ?? 0) + 1
+  for (const e of props.analysis.evidence) m[e.step] = (m[e.step] ?? 0) + 1
   return m
 })
 
@@ -39,14 +56,19 @@ watch(running, (r) => {
 
 const headline = computed(() => {
   switch (props.analysis.status) {
-    case 'running':
-      return current.value ? `${current.value} 중` : '분석 준비 중'
+    case 'running': {
+      const c = currentStep.value
+      if (!c) return '준비 중'
+      return c.agent ? `${c.agent.name} · ${c.title} 중` : `${c.title} 중`
+    }
     case 'done':
-      return '분석 완료'
+      return '완료'
+    case 'input_required':
+      return '추가 정보 요청'
     case 'stopped':
-      return '분석 중지됨'
+      return '중지됨'
     default:
-      return '분석 실패'
+      return '실패'
   }
 })
 </script>
@@ -58,7 +80,7 @@ const headline = computed(() => {
       <div class="meta">
         <strong aria-live="polite">{{ headline }}</strong>
         <span class="sub">
-          {{ done }}/{{ PHASES.length }} 단계 · Tool {{ toolCalls }}회 · 근거 {{ analysis.evidence.length }}건
+          {{ done }}/{{ total }} 단계 · Tool {{ toolCalls }}회 · 근거 {{ analysis.evidence.length }}건
         </span>
       </div>
       <div class="bar" aria-hidden="true"><span :style="{ width: `${progress * 100}%` }" /></div>
@@ -70,13 +92,13 @@ const headline = computed(() => {
           :is="theme.components.ProgressMap"
           :progress="progress"
           :state="runState"
-          :steps="analysis.steps"
-          :active-phase="activePhase"
+          :steps="motionSteps"
+          :active-step="activeStep"
           :size="140"
         />
         <span class="caption">{{ theme.progressCaption }}</span>
       </div>
-      <StepList :steps="analysis.steps" :evidence-count="evidenceCount" @select="emit('selectPhase', $event)" />
+      <StepList :steps="analysis.steps" :evidence-count="evidenceCount" :agent-id="analysis.agent_id" @select="emit('selectStep', $event)" />
     </div>
   </section>
 </template>

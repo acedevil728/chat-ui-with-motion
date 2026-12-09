@@ -33,7 +33,8 @@ public class WebConfig implements WebMvcConfigurer {
         if (ui.servesStatic()) {
             // SPA 라우트 (vue-router history 모드)
             registry.addViewController("/").setViewName("forward:/index.html");
-            registry.addViewController("/t/{threadId}").setViewName("forward:/index.html");
+            registry.addViewController("/a/{agentId}").setViewName("forward:/index.html");
+            registry.addViewController("/a/{agentId}/t/{threadId}").setViewName("forward:/index.html");
             registry.addViewController("/motion-lab").setViewName("forward:/index.html");
         }
     }

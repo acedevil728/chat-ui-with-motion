@@ -1,22 +1,20 @@
 <script setup lang="ts">
-import { IconAlertTriangle, IconCheck, IconMinus, IconX, IconLock } from '@tabler/icons-vue'
+import { IconAlertTriangle, IconCheck, IconMinus, IconX, IconLock, IconArrowForwardUp } from '@tabler/icons-vue'
 import type { StepView } from '@/stores/reduce'
-import { PHASES, type PhaseKey } from '@/types/agent'
-import { fmtElapsed, fmtToolCall } from '@/lib/format'
+import { delegatedName, fmtElapsed, fmtToolCall } from '@/lib/format'
 
-defineProps<{ steps: StepView[]; evidenceCount: Record<string, number> }>()
-const emit = defineEmits<{ select: [phase: PhaseKey] }>()
+defineProps<{ steps: StepView[]; evidenceCount: Record<string, number>; agentId: string }>()
+const emit = defineEmits<{ select: [step: string] }>()
 
-const def = (k: PhaseKey) => PHASES.find((p) => p.key === k)!
-const STATUS_LABEL = { pending: '대기', running: '진행 중', ok: '완료', warn: '이상 징후', fail: '원인 근거', skipped: '건너뜀' }
+const STATUS_LABEL = { pending: '대기', running: '진행 중', ok: '완료', warn: '주의', fail: '문제 발견', skipped: '건너뜀' }
 
-/** LLM에 전달된 마스킹 토큰(<RCP_001>)이 입력에 있는지 */
-const hasMaskToken = (input: Record<string, unknown>) => /<RCP_\d{3}>/.test(JSON.stringify(input))
+/** LLM 에 마스킹 토큰(<RCP_001> 등)으로 전달된 값이 입력에 있는지 */
+const hasMaskToken = (input: Record<string, unknown>) => /<[A-Z]+_\d{3}>/.test(JSON.stringify(input))
 </script>
 
 <template>
   <ol class="steps">
-    <li v-for="s in steps" :key="s.phase" class="step" :class="s.status">
+    <li v-for="s in steps" :key="s.key" class="step" :class="[s.status, { sub: !!s.parent }]">
       <span class="dot" role="img" :aria-label="STATUS_LABEL[s.status]">
         <IconCheck v-if="s.status === 'ok'" :size="12" :stroke-width="3" />
         <IconAlertTriangle v-else-if="s.status === 'warn'" :size="12" :stroke-width="2.5" />
@@ -28,13 +26,17 @@ const hasMaskToken = (input: Record<string, unknown>) => /<RCP_\d{3}>/.test(JSON
           <button
             type="button"
             class="title"
-            :disabled="!evidenceCount[s.phase]"
-            :title="evidenceCount[s.phase] ? '근거 보기' : def(s.phase).hint"
-            @click="emit('select', s.phase)"
+            :disabled="!evidenceCount[s.key]"
+            :title="evidenceCount[s.key] ? '근거 보기' : s.hint"
+            @click="emit('select', s.key)"
           >
-            {{ def(s.phase).title }}
-            <span v-if="evidenceCount[s.phase]" class="ev-count">근거 {{ evidenceCount[s.phase] }}</span>
+            <IconArrowForwardUp v-if="s.kind === 'delegate'" :size="14" class="deleg-ic" aria-label="위임" />
+            {{ s.title }}
+            <span v-if="evidenceCount[s.key]" class="ev-count">근거 {{ evidenceCount[s.key] }}</span>
           </button>
+          <span v-if="delegatedName(s.agent, agentId)" class="by" :title="`${s.agent!.name} 가 수행 (A2A)`">
+            {{ delegatedName(s.agent, agentId) }}
+          </span>
           <span v-if="s.elapsed_ms" class="elapsed mono">{{ fmtElapsed(s.elapsed_ms) }}</span>
         </div>
         <div v-if="s.tool_calls.length && s.status !== 'skipped'" class="calls">
@@ -45,7 +47,7 @@ const hasMaskToken = (input: Record<string, unknown>) => /<RCP_\d{3}>/.test(JSON
           </code>
         </div>
         <p v-if="s.summary" class="summary">{{ s.summary }}</p>
-        <p v-else-if="s.status === 'running'" class="summary hint">{{ def(s.phase).hint }}</p>
+        <p v-else-if="s.status === 'running' && s.hint" class="summary hint">{{ s.hint }}</p>
       </div>
     </li>
   </ol>
@@ -149,6 +151,29 @@ const hasMaskToken = (input: Record<string, unknown>) => /<RCP_\d{3}>/.test(JSON
 .step.skipped .title {
   color: var(--text-3);
   font-weight: 500;
+}
+.step.sub {
+  margin-left: 22px;
+}
+.step.sub .dot {
+  width: 16px;
+  height: 16px;
+  margin: 2px;
+}
+.step.sub .title {
+  font-size: 13px;
+}
+.deleg-ic {
+  color: var(--accent);
+}
+.by {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 0 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border-strong);
+  color: var(--text-2);
+  white-space: nowrap;
 }
 .ev-count {
   font-size: 11px;

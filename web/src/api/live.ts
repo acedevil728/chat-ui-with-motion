@@ -1,24 +1,35 @@
-import type { AgentEvent, AgentEventType, AnalysisRecord, ExampleAlarm, HistoryItem } from '@/types/agent'
+import type { AgentEvent, AgentEventType, AgentInfo, AnalysisRecord, ExampleInput, HistoryItem } from '@/types/agent'
 import { EVENT_TYPES } from '@/types/agent'
 import type { AgentApi } from './types'
 
 async function json<T>(res: Response): Promise<T> {
   if (!res.ok) {
     const body = await res.text().catch(() => '')
-    throw new Error(`HTTP ${res.status} ${res.statusText}${body ? ` — ${body.slice(0, 200)}` : ''}`)
+    let msg = body
+    try {
+      msg = (JSON.parse(body) as { message?: string }).message ?? body
+    } catch {
+      /* JSON 아님 */
+    }
+    throw new Error(`HTTP ${res.status}${msg ? ` — ${msg.slice(0, 200)}` : ''}`)
   }
   return (await res.json()) as T
 }
 
-const base = '/api'
+const enc = encodeURIComponent
+const agentBase = (agentId: string) => `/api/agents/${enc(agentId)}`
 
-/** FastAPI 백엔드(§7.9) 연결 */
+/** UI 백엔드(agent-ui/api) 연결. 백엔드는 /api/agents/{id}/* 를 해당 Agent 의 /v1/* 로 중계한다 */
 export const liveApi: AgentApi = {
   mode: 'live',
 
-  async analyze(req) {
+  async agents() {
+    return json<AgentInfo[]>(await fetch('/api/agents'))
+  },
+
+  async analyze(agentId, req) {
     return json(
-      await fetch(`${base}/analyze`, {
+      await fetch(`${agentBase(agentId)}/analyze`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(req),
@@ -26,8 +37,8 @@ export const liveApi: AgentApi = {
     )
   },
 
-  stream(analysisId, { onEvent, onDisconnect }) {
-    const es = new EventSource(`${base}/analyze/${encodeURIComponent(analysisId)}/stream`)
+  stream(agentId, analysisId, { onEvent, onDisconnect }) {
+    const es = new EventSource(`${agentBase(agentId)}/analyze/${enc(analysisId)}/stream`)
     let finished = false
 
     const finish = () => {
@@ -52,23 +63,23 @@ export const liveApi: AgentApi = {
           return
         }
         onEvent({ ...payload, type: type as AgentEventType } as AgentEvent)
-        if (type === 'done' || type === 'error') finish()
+        if (type === 'done' || type === 'error' || type === 'input_required') finish()
       })
     }
     return finish
   },
 
-  async history() {
-    return json<HistoryItem[]>(await fetch(`${base}/history`))
+  async history(agentId) {
+    return json<HistoryItem[]>(await fetch(`${agentBase(agentId)}/history`))
   },
 
-  async threadRecords(threadId) {
-    return json<AnalysisRecord[]>(await fetch(`${base}/thread/${encodeURIComponent(threadId)}`))
+  async threadRecords(agentId, threadId) {
+    return json<AnalysisRecord[]>(await fetch(`${agentBase(agentId)}/thread/${enc(threadId)}`))
   },
 
-  async feedback(fb) {
+  async feedback(agentId, fb) {
     await json(
-      await fetch(`${base}/feedback`, {
+      await fetch(`${agentBase(agentId)}/feedback`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(fb),
@@ -76,7 +87,7 @@ export const liveApi: AgentApi = {
     )
   },
 
-  async examples() {
-    return json<ExampleAlarm[]>(await fetch(`${base}/examples`))
+  async examples(agentId) {
+    return json<ExampleInput[]>(await fetch(`${agentBase(agentId)}/examples`))
   },
 }

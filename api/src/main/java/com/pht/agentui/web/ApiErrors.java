@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.pht.agentui.agent.AgentNotFoundException;
 import com.pht.agentui.agent.AgentUnavailableException;
 
 /** 오류 응답 형식: {@code {"error": "CODE", "message": "..."}} (Agent 서비스와 같은 형식) */
@@ -24,6 +25,11 @@ public class ApiErrors {
     @ExceptionHandler(AgentUnavailableException.class)
     ResponseEntity<Map<String, String>> agentUnavailable(AgentUnavailableException e) {
         return body(HttpStatus.SERVICE_UNAVAILABLE, "AGENT_UNAVAILABLE", "Agent 서비스에 연결할 수 없습니다 (" + e.reason() + ")");
+    }
+
+    @ExceptionHandler(AgentNotFoundException.class)
+    ResponseEntity<Map<String, String>> agentNotFound(AgentNotFoundException e) {
+        return body(HttpStatus.NOT_FOUND, "AGENT_NOT_FOUND", e.getMessage());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

@@ -50,14 +50,17 @@ Agent UI 의 진행 애니메이션은 **모션 테마**로 갈아 끼운다. �
 | 슬롯 | 위치 · 크기 | 의미 | props |
 |---|---|---|---|
 | `Loader` | 진행 카드 머리 · 34px (미리보기 68px) | 분석 중 / 완료 / 오류 | `state`, `size` |
-| `ProgressMap` | 진행 카드 본문 · 140px | 단계 진행률과 현재 단계 | `progress`(0~1), `state`, `steps`[{phase,status}], `activePhase`, `size` |
+| `ProgressMap` | 진행 카드 본문 · 140px | 단계 진행률과 현재 단계 | `progress`(0~1), `state`, `steps`[{key,status,title,short,kind,agent}], `activeStep`, `size` |
 | `Avatar` | 채팅의 Agent 프로필 · 32px | Agent 정체성, 진행 중 표시 | `running` |
 | `Hero` | 첫 화면 그림 · 높이 112px (폭 자유) | 테마 소개 | `size` |
 
 - `state`: `idle` · `running` · `done` · `error`
-- 단계(`phase`) 7개, 이 순서: `definition`(알람 정의) → `code`(코드·문서) → `splunk`(로그) → `db`(DB 이력) → `resource`(리소스·세션) → `cases`(유사 사례) → `report`(원인 추론·리포트)
+- **단계 수·이름은 Agent 마다 다르다** (UI 는 여러 Agent 공용). 3단계일 수도 10단계일 수도 있다. 최상위 단계만 넘어오고, A2A 로 위임받은 하위 단계는 부모 단계의 진행으로 표현된다.
+- 단계 종류(`kind`)로 아이콘·작업 모션을 고른다: `lookup · code · log · db · server · search · test · llm · delegate(다른 Agent 에 위임) · report · generic`. 모르는 값은 generic 으로 그린다.
+- 좁은 자리 라벨은 `short`(4자 내외), 없으면 `title` 앞부분.
+- `/motion-lab` 의 "예시 단계" 메뉴로 3·5·7 단계 계획을 바꿔 가며 확인한다 (단계 수에 의존하는 그림은 금지).
 - 단계 상태(`status`): `pending` · `running` · `ok` · `warn`(이상 징후) · `fail`(원인 근거) · `skipped`
-- 모션 하나가 단계별 의미를 가지면 ProgressMap 에서 `activePhase` 로 해당 요소만 움직인다 (dev 테마의 DevPipelineMap 참고).
+- 모션 하나가 단계별 의미를 가지면 ProgressMap 에서 `activeStep` 과 `kind` 로 해당 요소만 움직인다 (dev 테마의 DevPipelineMap: 단계 수만큼 원형 배치 + kind 별 아이콘).
 
 ## 3단계. 구현
 
@@ -117,10 +120,10 @@ npm run build          # 라이선스 점검 포함
 npm run dev
 ```
 
-1. `http://localhost:5173/motion-lab` — 새 테마 섹션에서 Loader 4상태, ProgressMap 자동 재생·대기·원인 발견·오류, Avatar, Hero 를 모두 본다.
+1. `http://localhost:5173/motion-lab` — 새 테마 섹션에서 Loader 4상태, ProgressMap 자동 재생·대기·문제 발견·오류, Avatar, Hero 를 모두 본다. "예시 단계"를 3·5·7 단계로 바꿔 가며 확인.
 2. 사이드바 테마 버튼으로 **라이트·다크** 둘 다 확인.
 3. 브라우저 개발자 도구 Rendering → `prefers-reduced-motion: reduce` 로 정지 화면 확인.
-4. 사이드바 "모션" 메뉴에서 새 테마를 고르고 예시 알람 하나를 끝까지 재생해 진행 카드·아바타·첫 화면 확인.
+4. 사이드바 "모션" 메뉴에서 새 테마를 고르고, Agent 두 개(단계 구성이 다름)에서 예시를 하나씩 끝까지 재생해 진행 카드·아바타·첫 화면 확인.
 5. 콘솔 오류 없음.
 
 브라우저 도구가 있으면 직접 띄워서 스크린샷으로 확인하고, 없으면 사용자에게 위 순서로 확인을 요청한다.

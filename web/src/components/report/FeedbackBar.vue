@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// 운영자 피드백 (FR-16): 판정이 맞았는지 + 실제 원인. 정답셋 보강에 쓴다.
-import { ref } from 'vue'
+// 사용자 피드백: 결과가 맞았는지 + 고친 정답(라벨은 Agent manifest.feedback.correction_label). Agent 가 저장해 평가셋 보강에 쓴다.
+import { computed, ref } from 'vue'
 import { IconThumbDown, IconThumbUp, IconAdjustments } from '@tabler/icons-vue'
 import type { AnalysisView } from '@/stores/reduce'
 import type { Feedback } from '@/types/agent'
@@ -8,6 +8,9 @@ import { useAnalysisStore } from '@/stores/analysis'
 
 const props = defineProps<{ analysis: AnalysisView }>()
 const store = useAnalysisStore()
+const correctionLabel = computed(
+  () => store.agentById(props.analysis.agent_id)?.feedback?.correction_label ?? '올바른 답',
+)
 
 const rating = ref<Feedback['rating']>()
 const cause = ref('')
@@ -22,7 +25,7 @@ const OPTIONS: { value: Feedback['rating']; label: string; icon: unknown }[] = [
 
 async function submit(r: Feedback['rating']) {
   rating.value = r
-  if (r !== 'correct' && !cause.value.trim()) return // 실제 원인 입력을 기다림
+  if (r !== 'correct' && !cause.value.trim()) return // 고친 정답 입력을 기다림
   await save()
 }
 
@@ -31,10 +34,10 @@ async function save() {
   saving.value = true
   err.value = undefined
   try {
-    await store.sendFeedback({
+    await store.sendFeedback(props.analysis.key, {
       analysis_id: props.analysis.analysis_id,
       rating: rating.value,
-      actual_cause: cause.value.trim() || undefined,
+      correction: cause.value.trim() || undefined,
     })
   } catch (e) {
     err.value = (e as Error).message
@@ -49,12 +52,12 @@ async function save() {
     <template v-if="analysis.feedback">
       <span class="done">
         피드백 저장됨 · {{ OPTIONS.find((o) => o.value === analysis.feedback!.rating)?.label }}
-        <template v-if="analysis.feedback.actual_cause"> · 실제 원인: {{ analysis.feedback.actual_cause }}</template>
+        <template v-if="analysis.feedback.correction"> · {{ correctionLabel }}: {{ analysis.feedback.correction }}</template>
       </span>
     </template>
     <template v-else>
-      <span class="q">이 판정이 맞나요?</span>
-      <div class="opts" role="group" aria-label="판정 피드백">
+      <span class="q">이 결과가 맞나요?</span>
+      <div class="opts" role="group" aria-label="결과 피드백">
         <button
           v-for="o in OPTIONS"
           :key="o.value"
@@ -69,7 +72,7 @@ async function save() {
         </button>
       </div>
       <form v-if="rating && rating !== 'correct'" class="cause" @submit.prevent="save">
-        <input v-model="cause" type="text" placeholder="실제 원인을 적어 주세요 (정답셋에 반영)" aria-label="실제 원인" />
+        <input v-model="cause" type="text" :placeholder="`${correctionLabel}을(를) 적어 주세요`" :aria-label="correctionLabel" />
         <button type="submit" class="btn primary" :disabled="!cause.trim() || saving">저장</button>
       </form>
       <span v-if="err" class="err">{{ err }}</span>

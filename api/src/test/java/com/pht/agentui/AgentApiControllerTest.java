@@ -19,15 +19,16 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-/** 실제 서버를 띄우고 가짜 Agent 로 중계 동작을 확인한다 */
+/** 실제 서버를 띄우고 가짜 Agent 두 개(alpha, beta) + 등록만 되고 꺼진 Agent(gamma)로 중계 동작을 확인한다 */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class AgentApiControllerTest {
 
-    static final FakeAgentServer AGENT = start();
+    static final FakeAgentServer ALPHA = start("알파 Agent");
+    static final FakeAgentServer BETA = start("베타 Agent");
 
-    static FakeAgentServer start() {
+    static FakeAgentServer start(String name) {
         try {
-            return new FakeAgentServer();
+            return new FakeAgentServer(name);
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }
@@ -35,13 +36,22 @@ class AgentApiControllerTest {
 
     @DynamicPropertySource
     static void props(DynamicPropertyRegistry r) {
-        r.add("agent.base-url", AGENT::baseUrl);
-        r.add("agent.max-input-chars", () -> "100");
+        r.add("agents.list[0].id", () -> "alpha");
+        r.add("agents.list[0].name", () -> "Alpha (설정 이름)");
+        r.add("agents.list[0].base-url", ALPHA::baseUrl);
+        r.add("agents.list[1].id", () -> "beta");
+        r.add("agents.list[1].base-url", BETA::baseUrl);
+        r.add("agents.list[2].id", () -> "gamma");
+        r.add("agents.list[2].name", () -> "꺼진 Agent");
+        r.add("agents.list[2].base-url", () -> "http://127.0.0.1:1");
+        r.add("agents.connect-timeout", () -> "500ms");
+        r.add("agents.max-input-chars", () -> "100");
     }
 
     @AfterAll
     static void stop() {
-        AGENT.close();
+        ALPHA.close();
+        BETA.close();
     }
 
     @LocalServerPort
@@ -61,28 +71,48 @@ class AgentApiControllerTest {
     }
 
     @Test
-    void analyze_is_forwarded_with_snake_case_and_request_id() throws Exception {
-        var res = post("/api/analyze", "{\"input\":\"ALARM code=PRC-E-4030 lot=L2612010A\",\"thread_id\":\"th_1\"}");
+    void agents_list_merges_manifest_and_status() throws Exception {
+        var res = get("/api/agents");
         assertThat(res.statusCode()).isEqualTo(200);
-        assertThat(res.body()).contains("\"analysis_id\":\"an_1\"");
+        assertThat(res.body())
+                .contains("\"id\":\"alpha\"").contains("\"name\":\"알파 Agent\"") // manifest 이름이 우선
+                .contains("\"id\":\"beta\"").contains("\"steps\"")
+                .contains("\"id\":\"gamma\"").contains("\"name\":\"꺼진 Agent\"").contains("\"status\":\"DOWN\"");
+    }
+
+    @Test
+    void requests_are_routed_to_the_selected_agent() throws Exception {
+        var res = post("/api/agents/beta/analyze", "{\"input\":\"FAILED test_x\",\"thread_id\":\"th_1\"}");
+        assertThat(res.statusCode()).isEqualTo(200);
         String rid = res.headers().firstValue("X-Request-Id").orElseThrow();
-        var sent = AGENT.received.stream().filter(r -> r.path().equals("/v1/analyze")).reduce((a, b) -> b).orElseThrow();
-        assertThat(sent.body()).contains("\"thread_id\":\"th_1\"").contains("PRC-E-4030");
+        var sent = BETA.received.stream().filter(r -> r.path().equals("/v1/analyze")).reduce((a, b) -> b).orElseThrow();
+        assertThat(sent.body()).contains("\"thread_id\":\"th_1\"").contains("FAILED test_x");
         assertThat(sent.requestId()).isEqualTo(rid);
+        assertThat(ALPHA.received.stream().anyMatch(r -> r.requestId() != null && r.requestId().equals(rid))).isFalse();
+    }
+
+    @Test
+    void unknown_agent_is_404_and_down_agent_is_503() throws Exception {
+        var nf = get("/api/agents/nope/history");
+        assertThat(nf.statusCode()).isEqualTo(404);
+        assertThat(nf.body()).contains("AGENT_NOT_FOUND");
+        var down = get("/api/agents/gamma/history");
+        assertThat(down.statusCode()).isEqualTo(503);
+        assertThat(down.body()).contains("AGENT_UNAVAILABLE");
     }
 
     @Test
     void analyze_rejects_blank_and_too_long_input() throws Exception {
-        assertThat(post("/api/analyze", "{\"input\":\"  \"}").statusCode()).isEqualTo(400);
-        assertThat(post("/api/analyze", "{\"input\":\"" + "x".repeat(101) + "\"}").statusCode()).isEqualTo(413);
-        assertThat(post("/api/analyze", "not json").statusCode()).isEqualTo(400);
-        assertThat(post("/api/analyze", "{\"input\":\"a\",\"thread_id\":\"../etc\"}").statusCode()).isEqualTo(400);
+        assertThat(post("/api/agents/alpha/analyze", "{\"input\":\"  \"}").statusCode()).isEqualTo(400);
+        assertThat(post("/api/agents/alpha/analyze", "{\"input\":\"" + "x".repeat(101) + "\"}").statusCode()).isEqualTo(413);
+        assertThat(post("/api/agents/alpha/analyze", "not json").statusCode()).isEqualTo(400);
+        assertThat(post("/api/agents/alpha/analyze", "{\"input\":\"a\",\"thread_id\":\"../etc\"}").statusCode()).isEqualTo(400);
     }
 
     @Test
     void stream_relays_events_in_order_without_buffering() throws Exception {
         HttpResponse<java.io.InputStream> res = http.send(
-                HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/analyze/an_1/stream")).GET().build(),
+                HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/agents/alpha/analyze/an_1/stream")).GET().build(),
                 HttpResponse.BodyHandlers.ofInputStream());
         assertThat(res.statusCode()).isEqualTo(200);
         assertThat(res.headers().firstValue("Content-Type").orElse("")).startsWith("text/event-stream");
@@ -104,30 +134,31 @@ class AgentApiControllerTest {
 
     @Test
     void agent_errors_are_passed_through() throws Exception {
-        var res = get("/api/report/an_404");
+        var res = get("/api/agents/alpha/report/an_404");
         assertThat(res.statusCode()).isEqualTo(404);
         assertThat(res.body()).contains("NOT_FOUND");
-        assertThat(get("/api/analyze/an_404/stream").statusCode()).isEqualTo(404);
+        assertThat(get("/api/agents/alpha/analyze/an_404/stream").statusCode()).isEqualTo(404);
     }
 
     @Test
     void invalid_ids_are_rejected_before_calling_agent() throws Exception {
-        assertThat(get("/api/thread/a.b").statusCode()).isEqualTo(400);
-        assertThat(get("/api/report/" + "x".repeat(65)).statusCode()).isEqualTo(400);
+        assertThat(get("/api/agents/alpha/thread/a.b").statusCode()).isEqualTo(400);
+        assertThat(get("/api/agents/alpha/report/" + "x".repeat(65)).statusCode()).isEqualTo(400);
+        assertThat(get("/api/agents/al.pha/history").statusCode()).isEqualTo(400);
     }
 
     @Test
     void feedback_is_validated_and_forwarded() throws Exception {
-        assertThat(post("/api/feedback", "{\"analysis_id\":\"an_1\",\"rating\":\"great\"}").statusCode()).isEqualTo(400);
-        var ok = post("/api/feedback", "{\"analysis_id\":\"an_1\",\"rating\":\"incorrect\",\"actual_cause\":\"배치 중복\"}");
+        assertThat(post("/api/agents/alpha/feedback", "{\"analysis_id\":\"an_1\",\"rating\":\"great\"}").statusCode()).isEqualTo(400);
+        var ok = post("/api/agents/alpha/feedback", "{\"analysis_id\":\"an_1\",\"rating\":\"incorrect\",\"correction\":\"배치 중복\"}");
         assertThat(ok.statusCode()).isEqualTo(200);
-        var sent = AGENT.received.stream().filter(r -> r.path().equals("/v1/feedback")).reduce((a, b) -> b).orElseThrow();
-        assertThat(sent.body()).contains("\"actual_cause\":\"배치 중복\"").doesNotContain("comment");
+        var sent = ALPHA.received.stream().filter(r -> r.path().equals("/v1/feedback")).reduce((a, b) -> b).orElseThrow();
+        assertThat(sent.body()).contains("\"correction\":\"배치 중복\"").doesNotContain("comment");
     }
 
     @Test
     void history_and_health() throws Exception {
-        assertThat(get("/api/history").body()).contains("PRC-E-4030");
-        assertThat(get("/api/health").body()).contains("\"agent\":\"UP\"");
+        assertThat(get("/api/agents/alpha/history").body()).contains("PRC-E-4030");
+        assertThat(get("/api/health").body()).contains("\"alpha\":\"UP\"").contains("\"gamma\":\"DOWN\"");
     }
 }

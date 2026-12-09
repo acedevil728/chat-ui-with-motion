@@ -2,9 +2,9 @@
 import { computed, nextTick, ref } from 'vue'
 import { onClickOutside, useTextareaAutosize } from '@vueuse/core'
 import { IconArrowUp, IconPlayerStopFilled, IconFlask } from '@tabler/icons-vue'
-import type { ExampleAlarm } from '@/types/agent'
+import type { ExampleInput } from '@/types/agent'
 
-const props = defineProps<{ running: boolean; examples: ExampleAlarm[]; followUp?: boolean }>()
+const props = defineProps<{ running: boolean; examples: ExampleInput[]; placeholder?: string; disabled?: boolean }>()
 const emit = defineEmits<{ send: [text: string]; stop: [] }>()
 
 const { textarea, input } = useTextareaAutosize({ styleProp: 'minHeight' })
@@ -12,7 +12,7 @@ const menuOpen = ref(false)
 const menuEl = ref<HTMLElement>()
 onClickOutside(menuEl, () => (menuOpen.value = false))
 
-const canSend = computed(() => !props.running && input.value.trim().length > 0)
+const canSend = computed(() => !props.running && !props.disabled && input.value.trim().length > 0)
 
 function send() {
   if (!canSend.value) return
@@ -27,7 +27,7 @@ function onKey(e: KeyboardEvent) {
   }
 }
 
-async function pick(ex: ExampleAlarm) {
+async function pick(ex: ExampleInput) {
   input.value = ex.input
   menuOpen.value = false
   await nextTick()
@@ -44,34 +44,33 @@ defineExpose({ pick })
       v-model="input"
       rows="1"
       class="mono-ish scroll-thin"
-      :placeholder="
-        followUp ? '추가 알람을 붙여 넣거나 질문하세요' : '알람 JSON 또는 로그 라인을 붙여 넣으세요 (Shift+Enter 줄바꿈)'
-      "
-      aria-label="알람 입력"
+      :placeholder="disabled ? '이 Agent 는 지금 사용할 수 없습니다' : (placeholder ?? '입력을 붙여 넣거나 질문하세요 (Shift+Enter 줄바꿈)')"
+      :disabled="disabled"
+      aria-label="입력"
       @keydown="onKey"
     />
     <div class="bar">
-      <div ref="menuEl" class="ex">
+      <div v-if="examples.length" ref="menuEl" class="ex">
         <button type="button" class="btn ghost" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">
-          <IconFlask :size="16" /> 예시 알람
+          <IconFlask :size="16" /> 예시
         </button>
         <Transition name="pop">
           <ul v-if="menuOpen" class="menu" role="menu">
             <li v-for="ex in examples" :key="ex.id" role="none">
               <button type="button" role="menuitem" @click="pick(ex)">
-                <span class="sc mono">{{ ex.scenario }}</span>
+                <span class="sc mono">{{ ex.tag ?? '' }}</span>
                 <span class="lb">{{ ex.label }}</span>
-                <span class="kd">{{ ex.kind }}</span>
+                <span class="kd">{{ ex.kind?.label ?? '' }}</span>
               </button>
             </li>
           </ul>
         </Transition>
       </div>
       <span class="hint">Enter 전송</span>
-      <button v-if="running" type="button" class="btn send stop" aria-label="분석 중지" @click="emit('stop')">
+      <button v-if="running" type="button" class="btn send stop" aria-label="중지" @click="emit('stop')">
         <IconPlayerStopFilled :size="16" />
       </button>
-      <button v-else type="submit" class="btn primary send" :disabled="!canSend" aria-label="분석 요청">
+      <button v-else type="submit" class="btn primary send" :disabled="!canSend" aria-label="보내기">
         <IconArrowUp :size="18" :stroke-width="2.4" />
       </button>
     </div>

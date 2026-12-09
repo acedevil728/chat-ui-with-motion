@@ -16,19 +16,19 @@ public final class ApiRequests {
     private ApiRequests() {
     }
 
-    /** 분석 요청: 알람 JSON 또는 로그 라인. 최대 길이는 컨트롤러에서 설정값(agent.max-input-chars)으로 확인 */
+    /** 분석 요청: 알람 JSON 또는 로그 라인. 최대 길이는 컨트롤러에서 설정값(agents.max-input-chars)으로 확인 */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record AnalyzeRequest(
             @NotBlank(message = "input is required") String input,
             @JsonProperty("thread_id") @Pattern(regexp = ID_PATTERN, message = "invalid thread_id") String threadId) {
     }
 
-    /** 운영자 피드백 (정답셋 보강용) */
+    /** 사용자 피드백. correction = 사용자가 고친 정답 (Agent 가 평가셋 보강에 사용) */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record FeedbackRequest(
             @JsonProperty("analysis_id") @NotBlank @Pattern(regexp = ID_PATTERN, message = "invalid analysis_id") String analysisId,
             @NotBlank @Pattern(regexp = "correct|partial|incorrect", message = "rating must be correct|partial|incorrect") String rating,
-            @JsonProperty("actual_cause") @Size(max = 1000) String actualCause,
+            @Size(max = 2000) String correction,
             @Size(max = 2000) String comment) {
     }
 }

@@ -1,7 +1,16 @@
 // 예시 시나리오 (과제정의서 §6.7). 모두 합성 데이터이다.
 // 백엔드 없이 화면을 시연하기 위한 재생 데이터이며, 실제 Agent 결과가 아니다.
-import type { ExampleAlarm, Report } from '@/types/agent'
 import { Script, rng, series, times } from './script'
+import { type AlarmReport, alarmDisplay } from './alarmReport'
+
+/** 데모용 예시 알람 (mockApi 가 ExampleInput 으로 변환) */
+export interface ExampleAlarm {
+  id: string
+  scenario: string
+  label: string
+  kind: '장애' | '정상 사유' | '정상 범위' | 'DB' | '리소스'
+  input: string
+}
 
 export interface Scenario {
   example: ExampleAlarm
@@ -12,7 +21,7 @@ export interface Scenario {
 
 const MODEL = { provider: 'claude', model: 'claude-opus-5-5' }
 
-function trace(s: Script, elapsed: number, inTok: number, outTok: number): Report['trace'] {
+function trace(s: Script, elapsed: number, inTok: number, outTok: number): AlarmReport['trace'] {
   return { ...MODEL, tool_calls: s.toolCalls, elapsed_sec: elapsed, input_tokens: inTok, output_tokens: outTok }
 }
 
@@ -184,7 +193,7 @@ const s3: Scenario = {
 2. AGG_HOURLY 실행 서버를 수신 서버와 분리하거나 시간대 조정
 3. 수신 콜백에서 집계를 비동기 큐로 분리 (RvResultListener.java:208)
 `)
-    s.done({
+    s.done(alarmDisplay({
       analysis_id: id,
       alarm: { alarm_id: 'ALM-20261201-000123', code: 'PRC-E-4030', occur_time: '2026-12-01T09:10:23+09:00', server: 'PHT-PRC-01', lot_id: 'L2612010A', eqp_id: 'PHT-SCN-02' },
       definition: {
@@ -204,7 +213,7 @@ const s3: Scenario = {
       need_check: ['재전송 후 Lot L2612010A 집계 결과 정합성'],
       masking: [],
       trace: trace(s, 41.2, 48210, 2140),
-    })
+    }))
     return s
   },
 }
@@ -339,7 +348,7 @@ const s15: Scenario = {
 2. FileAssigner에 크기 기반 분배 추가 (1GB 초과 파일은 서버별 동시 처리 1~2건 제한)
 3. 정시 Scanner 파일 수집 시각 분산 검토
 `)
-    s.done({
+    s.done(alarmDisplay({
       analysis_id: id,
       alarm: { code: 'MON-W-6002', occur_time: '2026-12-03T14:22:05+09:00', server: 'PHT-PRS-02' },
       definition: { registered: true, level: 'W', type: 'RES', standard_action: '프로세스별 메모리 확인 후 필요 시 재기동', code_locations: [{ file: 'monitor/.../ResourceWatcher.java', line: 88, condition: 'swapPct > 10' }] },
@@ -352,7 +361,7 @@ const s15: Scenario = {
       need_check: ['PRC 측 Lot 수신 지연 여부'],
       masking: [],
       trace: trace(s, 37.8, 41020, 1880),
-    })
+    }))
     return s
   },
 }
@@ -450,7 +459,7 @@ const s18: Scenario = {
 ## 참고
 PHT-TRK-05의 재시도 비율(7/12)이 다른 설비보다 높습니다. 재시도 소진(COL-E-1103)이 생기면 설비 EDI 서비스 상태를 확인하세요.
 `)
-    s.done({
+    s.done(alarmDisplay({
       analysis_id: id,
       alarm: { code: 'COL-W-1102', occur_time: '2026-12-04T10:41:17+09:00', server: 'PHT-COL-01', lot_id: 'L2612040B', eqp_id: 'PHT-TRK-05' },
       definition: { registered: true, level: 'W', type: 'SYS', standard_action: '재시도 소진 여부 확인', code_locations: [{ file: 'collector/.../HttpEdiCollector.java', line: 156 }] },
@@ -461,7 +470,7 @@ PHT-TRK-05의 재시도 비율(7/12)이 다른 설비보다 높습니다. 재시
       need_check: ['PHT-TRK-05 재시도 비율 추이 (COL-E-1103 발생 시 설비 확인)'],
       masking: [],
       trace: trace(s, 18.6, 22310, 960),
-    })
+    }))
     return s
   },
 }
@@ -588,7 +597,7 @@ const s24: Scenario = {
 2. saveSummary를 try-with-resources로 수정 (ParseResultDao.java:72)
 3. ORA-01722를 일으킨 입력값(Lot L2612050A 등) 형식 확인
 `)
-    s.done({
+    s.done(alarmDisplay({
       analysis_id: id,
       alarm: { alarm_id: 'ALM-20261205-000877', code: 'COM-E-9003', occur_time: '2026-12-05T16:03:44+09:00', server: 'PHT-PRS-01' },
       definition: { registered: true, level: 'E', type: 'DB', standard_action: '풀 상태 확인 후 프로세스 재기동', code_locations: [{ file: 'common/.../DbPool.java', line: 54, condition: 'active >= max && waited > timeout' }] },
@@ -601,7 +610,7 @@ const s24: Scenario = {
       need_check: ['다른 DAO의 같은 패턴 여부 (check_alarm_consistency 외 정적 점검)'],
       masking: [],
       trace: trace(s, 33.5, 39870, 1720),
-    })
+    }))
     return s
   },
 }
@@ -674,7 +683,7 @@ const s6: Scenario = {
 1. 기준정보 담당자에게 ${RCP} 등록 요청
 2. 등록 후 Lot **L2612060E** 및 같은 Product Lot 재처리
 `)
-    s.done({
+    s.done(alarmDisplay({
       analysis_id: id,
       alarm: { code: 'PRC-E-4010', occur_time: '2026-12-06T07:55:41+09:00', server: 'PHT-PRC-02', lot_id: 'L2612060E', eqp_id: 'PHT-SCN-01' },
       definition: { registered: true, level: 'E', type: 'DATA', standard_action: '기준정보 등록 후 재처리', code_locations: [{ file: 'processor/.../RecipeResolver.java', line: 97 }] },
@@ -685,7 +694,7 @@ const s6: Scenario = {
       need_check: ['N3A의 다른 Layer Recipe 등록 여부'],
       masking: [{ token: '<RCP_001>', value: RCP }],
       trace: trace(s, 21.3, 25410, 1010),
-    })
+    }))
     return s
   },
 }
@@ -766,7 +775,7 @@ const s26: Scenario = {
 ## 조치
 1. 실패 파일 3건 재수집·재처리
 `)
-    s.done({
+    s.done(alarmDisplay({
       analysis_id: id,
       alarm: { code: 'COM-F-9001', occur_time: '2026-12-07T02:00:41+09:00', server: 'PHT-COL-02' },
       definition: { registered: true, level: 'F', type: 'DB', standard_action: 'DB 상태 확인, DBA 연락', code_locations: [{ file: 'common/.../DbPool.java', line: 41 }] },
@@ -777,7 +786,7 @@ const s26: Scenario = {
       need_check: [],
       masking: [],
       trace: trace(s, 16.9, 19880, 820),
-    })
+    }))
     return s
   },
 }
@@ -814,7 +823,7 @@ export function fallbackScript(id: string, input: string): Script {
 - 알람 코드(\`{모듈}-{등급}-{번호}\`)와 발생 시각
 - Lot ID 또는 TXID
 `)
-  s.done({
+  s.done(alarmDisplay({
     analysis_id: id,
     alarm: { code, occur_time: new Date().toISOString(), lot_id: lot },
     definition: { registered: false, code_locations: [] },
@@ -825,6 +834,6 @@ export function fallbackScript(id: string, input: string): Script {
     need_check: ['알람 코드와 발생 시각', 'Lot ID 또는 TXID'],
     masking: [],
     trace: trace(s, 4.1, 6020, 310),
-  })
+  }))
   return s
 }
