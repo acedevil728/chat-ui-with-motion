@@ -1,17 +1,26 @@
 // 예시 재생용 이벤트 스크립트 빌더.
-// 실제 백엔드가 보낼 SSE 이벤트 순서를 그대로 흉내 낸다 (지연시간 포함).
-import type { AgentEvent, Evidence, PhaseKey, Report, StepStatus } from '@/types/agent'
+// 실제 Agent 가 보낼 SSE 이벤트 순서를 그대로 흉내 낸다 (지연시간 포함).
+import type { AgentEvent, AgentRef, Evidence, ReportDisplay, StepKind, StepStatus } from '@/types/agent'
 
 export interface ScriptItem {
   delay: number
   event: AgentEvent
 }
 
-type EvidenceInput = (Evidence extends infer T ? (T extends unknown ? Omit<T, 'phase'> : never) : never) & { phase?: PhaseKey }
+type EvidenceInput = (Evidence extends infer T ? (T extends unknown ? Omit<T, 'step'> : never) : never) & { step?: string }
+
+export interface StepOptions {
+  title?: string
+  kind?: StepKind
+  short?: string
+  agent?: AgentRef
+  parent?: string
+}
 
 export class Script {
   items: ScriptItem[] = []
-  private phase: PhaseKey = 'definition'
+  private current = ''
+  private currentAgent?: AgentRef
   private callSeq = 0
   private clock: Date
 
@@ -28,37 +37,48 @@ export class Script {
     this.items.push({ delay, event })
   }
 
-  step(phase: PhaseKey, body: () => void) {
-    this.phase = phase
-    this.push(350, { type: 'step_start', phase, ts: this.ts(350) })
+  /** step 하나. opts 는 계획에 없던 step(위임받은 Agent 의 하위 step 등)의 정의 */
+  step(key: string, body: () => void, opts: StepOptions = {}) {
+    const prev = this.current
+    const prevAgent = this.currentAgent
+    this.current = key
+    this.currentAgent = opts.agent
+    this.push(350, { type: 'step_start', step: key, ts: this.ts(350), ...opts })
     body()
+    this.current = prev
+    this.currentAgent = prevAgent
     return this
   }
 
   tool(tool: string, input: Record<string, unknown>, delay = 700) {
     this.push(delay, {
       type: 'tool_call',
-      phase: this.phase,
+      step: this.current,
       call_id: `call_${++this.callSeq}`,
       tool,
       input,
       ts: this.ts(delay),
+      ...(this.currentAgent ? { agent: this.currentAgent } : {}),
     })
     return this
   }
 
   evidence(ev: EvidenceInput, delay = 900) {
-    this.push(delay, { type: 'evidence', evidence: { ...ev, phase: ev.phase ?? this.phase } as Evidence })
+    const e = { ...ev, step: ev.step ?? this.current } as Evidence
+    if (this.currentAgent && !e.agent) e.agent = this.currentAgent
+    if (e.kind === 'query' && !e.language) e.language = e.source === 'db' ? 'sql' : e.source === 'splunk' ? 'spl' : 'text'
+    this.push(delay, { type: 'evidence', evidence: e })
     return this
   }
 
+  /** 현재 step 종료 */
   end(status: Exclude<StepStatus, 'pending' | 'running'>, summary: string, elapsed_ms = 1800, delay = 450) {
-    this.push(delay, { type: 'step_end', phase: this.phase, status, summary, elapsed_ms })
+    this.push(delay, { type: 'step_end', step: this.current, status, summary, elapsed_ms })
     return this
   }
 
-  skip(phase: PhaseKey, reason: string) {
-    this.push(200, { type: 'step_end', phase, status: 'skipped', summary: reason, elapsed_ms: 0 })
+  skip(key: string, reason: string) {
+    this.push(200, { type: 'step_end', step: key, status: 'skipped', summary: reason, elapsed_ms: 0 })
     return this
   }
 
@@ -69,7 +89,12 @@ export class Script {
     return this
   }
 
-  done(report: Report) {
+  ask(question: string) {
+    this.push(400, { type: 'input_required', question })
+    return this
+  }
+
+  done(report: ReportDisplay) {
     this.push(300, { type: 'done', report })
     return this
   }

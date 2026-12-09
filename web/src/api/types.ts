@@ -1,9 +1,10 @@
 import type {
   AgentEvent,
+  AgentInfo,
   AnalysisRecord,
   AnalyzeRequest,
   AnalyzeResponse,
-  ExampleAlarm,
+  ExampleInput,
   Feedback,
   HistoryItem,
 } from '@/types/agent'
@@ -14,14 +15,15 @@ export interface StreamHandlers {
   onDisconnect?: (reason: string) => void
 }
 
-/** 화면이 의존하는 API. live(FastAPI)와 mock(예시 재생)이 같은 형태를 구현한다. */
+/** 화면이 의존하는 API. live(UI 백엔드)와 mock(예시 재생)이 같은 형태를 구현한다. 모든 호출은 Agent 단위 */
 export interface AgentApi {
   readonly mode: 'mock' | 'live'
-  analyze(req: AnalyzeRequest): Promise<AnalyzeResponse>
+  agents(): Promise<AgentInfo[]>
+  analyze(agentId: string, req: AnalyzeRequest): Promise<AnalyzeResponse>
   /** SSE 구독. 반환 함수로 구독을 끊는다. */
-  stream(analysisId: string, handlers: StreamHandlers): () => void
-  history(): Promise<HistoryItem[]>
-  threadRecords(threadId: string): Promise<AnalysisRecord[]>
-  feedback(fb: Feedback): Promise<void>
-  examples(): Promise<ExampleAlarm[]>
+  stream(agentId: string, analysisId: string, handlers: StreamHandlers): () => void
+  history(agentId: string): Promise<HistoryItem[]>
+  threadRecords(agentId: string, threadId: string): Promise<AnalysisRecord[]>
+  feedback(agentId: string, fb: Feedback): Promise<void>
+  examples(agentId: string): Promise<ExampleInput[]>
 }

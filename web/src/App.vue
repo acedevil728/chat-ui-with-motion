@@ -12,7 +12,7 @@ const { sideOpen, narrow, compact } = useLayout()
 useTheme()
 useMotionTheme()
 
-onMounted(() => store.refreshHistory())
+onMounted(() => store.loadAgents())
 </script>
 
 <template>

@@ -3,19 +3,20 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { IconX, IconFiles } from '@tabler/icons-vue'
 import { useAnalysisStore } from '@/stores/analysis'
-import { PHASES, type PhaseKey } from '@/types/agent'
 import EvidenceCard from './EvidenceCard.vue'
 
 const store = useAnalysisStore()
 const listEl = ref<HTMLElement>()
 
-const analysis = computed(() => (store.panel.analysisId ? store.analyses[store.panel.analysisId] : undefined))
+const analysis = computed(() => (store.panel.key ? store.analyses[store.panel.key] : undefined))
 const all = computed(() => analysis.value?.evidence ?? [])
-const phases = computed(() => PHASES.filter((p) => all.value.some((e) => e.phase === p.key)))
-const items = computed(() => (store.panel.phase ? all.value.filter((e) => e.phase === store.panel.phase) : all.value))
+/** 근거가 있는 step 만 필터로 (step 순서대로) */
+const steps = computed(() => (analysis.value?.steps ?? []).filter((s) => all.value.some((e) => e.step === s.key)))
+const stepTitle = (key: string) => analysis.value?.steps.find((s) => s.key === key)?.title ?? key
+const items = computed(() => (store.panel.step ? all.value.filter((e) => e.step === store.panel.step) : all.value))
 
-function setPhase(p?: PhaseKey) {
-  store.panel.phase = p
+function setStep(k?: string) {
+  store.panel.step = k
   store.panel.focus = undefined
 }
 
@@ -25,7 +26,7 @@ watch(
   () => [store.panel.focus, store.panel.open, store.panel.tick] as const,
   async ([id, open]) => {
     if (!id || !open) return
-    if (store.panel.phase && !items.value.some((e) => e.id === id)) store.panel.phase = undefined
+    if (store.panel.step && !items.value.some((e) => e.id === id)) store.panel.step = undefined
     await nextTick()
     await new Promise((r) => requestAnimationFrame(r))
     listEl.value?.querySelector(`[data-ev-id="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
@@ -49,20 +50,27 @@ watch(
       </button>
     </header>
     <div v-if="analysis" class="filters" role="tablist" aria-label="단계별 보기">
-      <button type="button" role="tab" :aria-selected="!store.panel.phase" @click="setPhase()">전체</button>
+      <button type="button" role="tab" :aria-selected="!store.panel.step" @click="setStep()">전체</button>
       <button
-        v-for="p in phases"
+        v-for="p in steps"
         :key="p.key"
         type="button"
         role="tab"
-        :aria-selected="store.panel.phase === p.key"
-        @click="setPhase(p.key)"
+        :aria-selected="store.panel.step === p.key"
+        @click="setStep(p.key)"
       >
         {{ p.title }}
       </button>
     </div>
     <div ref="listEl" class="list scroll-thin">
-      <EvidenceCard v-for="e in items" :key="`${analysis?.analysis_id}-${e.id}`" :ev="e" :focused="flash === e.id" />
+      <EvidenceCard
+        v-for="e in items"
+        :key="`${analysis?.key}-${e.id}`"
+        :ev="e"
+        :step-title="stepTitle(e.step)"
+        :agent-id="analysis?.agent_id ?? ''"
+        :focused="flash === e.id"
+      />
       <p v-if="!items.length" class="empty">
         {{ analysis?.status === 'running' ? '근거를 수집하고 있습니다…' : '표시할 근거가 없습니다.' }}
       </p>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { IconAlertCircle, IconPlayerStop, IconFiles } from '@tabler/icons-vue'
+import { computed } from 'vue'
+import { IconAlertCircle, IconPlayerStop, IconFiles, IconMessageQuestion } from '@tabler/icons-vue'
 import type { AnalysisView } from '@/stores/reduce'
-import type { PhaseKey } from '@/types/agent'
 import { useAnalysisStore } from '@/stores/analysis'
 import ProgressCard from '../progress/ProgressCard.vue'
 import ReportView from '../report/ReportView.vue'
@@ -11,8 +11,9 @@ const props = defineProps<{ analysis: AnalysisView }>()
 const store = useAnalysisStore()
 const { theme } = useMotionTheme()
 
-const openPhase = (phase: PhaseKey) => store.openEvidence(props.analysis.analysis_id, { phase })
-const openEvidence = (id: string) => store.openEvidence(props.analysis.analysis_id, { focus: id })
+const agentName = computed(() => store.agentById(props.analysis.agent_id)?.name ?? props.analysis.agent_id)
+const openStep = (step: string) => store.openEvidence(props.analysis.key, { step })
+const openEvidence = (id: string) => store.openEvidence(props.analysis.key, { focus: id })
 </script>
 
 <template>
@@ -20,29 +21,53 @@ const openEvidence = (id: string) => store.openEvidence(props.analysis.analysis_
     <component :is="theme.components.Avatar" :running="analysis.status === 'running'" />
     <div class="content">
       <div class="name">
-        분석 Agent
+        {{ agentName }}
         <button
           v-if="analysis.evidence.length"
           type="button"
           class="btn ghost ev-btn"
-          @click="store.openEvidence(analysis.analysis_id)"
+          @click="store.openEvidence(analysis.key)"
         >
           <IconFiles :size="14" /> 근거 {{ analysis.evidence.length }}
         </button>
       </div>
-      <ProgressCard :analysis="analysis" @select-phase="openPhase" />
+      <ProgressCard :analysis="analysis" @select-step="openStep" />
       <ReportView v-if="analysis.reportText || analysis.report" :analysis="analysis" @evidence="openEvidence" />
+      <div v-if="analysis.status === 'input_required'" class="ask">
+        <IconMessageQuestion :size="18" />
+        <div>
+          <strong>추가 정보가 필요합니다</strong>
+          <p>{{ analysis.question }}</p>
+        </div>
+      </div>
       <p v-if="analysis.status === 'error'" class="notice err">
-        <IconAlertCircle :size="16" /> {{ analysis.error ?? '분석 중 오류가 발생했습니다.' }}
+        <IconAlertCircle :size="16" /> {{ analysis.error ?? '처리 중 오류가 발생했습니다.' }}
       </p>
       <p v-else-if="analysis.status === 'stopped'" class="notice">
-        <IconPlayerStop :size="16" /> 사용자가 분석을 중지했습니다. 수집된 근거까지만 표시합니다.
+        <IconPlayerStop :size="16" /> 사용자가 중지했습니다. 수집된 근거까지만 표시합니다.
       </p>
     </div>
   </div>
 </template>
 
 <style scoped>
+.ask {
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border));
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.ask strong {
+  font-size: 13px;
+}
+.ask p {
+  margin: 2px 0 0;
+  font-size: 13.5px;
+  color: var(--text);
+}
 .agent {
   display: grid;
   grid-template-columns: 32px 1fr;

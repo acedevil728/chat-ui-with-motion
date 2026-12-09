@@ -1,37 +1,41 @@
 <script setup lang="ts">
-import type { ExampleAlarm } from '@/types/agent'
+// 새 대화 첫 화면: 선택한 Agent 의 소개(manifest), 실행할 단계, 위임 대상(A2A), 예시 입력
+import type { AgentInfo, ExampleInput } from '@/types/agent'
+import { TONE_CHIP } from '@/lib/format'
 import { useMotionTheme } from '@/motion/useMotionTheme'
 
-defineProps<{ examples: ExampleAlarm[]; mode: 'mock' | 'live' }>()
-const emit = defineEmits<{ pick: [ex: ExampleAlarm] }>()
+defineProps<{ agent: AgentInfo; examples: ExampleInput[]; mode: 'mock' | 'live' }>()
+const emit = defineEmits<{ pick: [ex: ExampleInput] }>()
 const { theme } = useMotionTheme()
-
-const KIND_CLASS: Record<ExampleAlarm['kind'], string> = {
-  장애: 'fail',
-  '정상 사유': 'info',
-  '정상 범위': 'ok',
-  DB: 'warn',
-  리소스: 'warn',
-}
 </script>
 
 <template>
   <div class="empty">
     <component :is="theme.components.Hero" :size="112" />
-    <h1>Photo 알람 분석 Agent</h1>
-    <p class="lead">
-      알람을 붙여 넣으면 코드 · Splunk 로그 · DB 이력 · 리소스 · 과거 사례를 따라가며 원인 후보와 근거, 조치 가이드를
-      정리합니다.
+    <h1>{{ agent.name }}</h1>
+    <p v-if="agent.description" class="lead">{{ agent.description }}</p>
+    <p v-if="agent.status !== 'UP'" class="mode">
+      <span class="chip fail">연결 안 됨</span>
+      이 Agent 에 지금 연결할 수 없습니다.
     </p>
-    <p v-if="mode === 'mock'" class="mode">
+    <p v-else-if="mode === 'mock'" class="mode">
       <span class="chip accent">예시 재생 모드</span>
       백엔드 없이 미리 만든 시나리오 이벤트를 재생합니다. 실제 분석 결과가 아닙니다.
+    </p>
+    <ol v-if="agent.steps?.length" class="plan" aria-label="이 Agent 의 기본 단계">
+      <li v-for="(st, i) in agent.steps" :key="st.key" :title="st.hint">
+        <span class="n">{{ i + 1 }}</span>{{ st.title }}
+      </li>
+    </ol>
+    <p v-if="agent.delegates?.length" class="delegates">
+      필요하면 다른 Agent 에 일부를 맡깁니다:
+      <span v-for="d in agent.delegates" :key="d.id" class="chip muted">{{ d.name }}</span>
     </p>
     <div class="grid">
       <button v-for="ex in examples" :key="ex.id" type="button" class="ex" @click="emit('pick', ex)">
         <span class="top">
-          <span class="sc mono">{{ ex.scenario }}</span>
-          <span class="chip" :class="KIND_CLASS[ex.kind]">{{ ex.kind }}</span>
+          <span class="sc mono">{{ ex.tag ?? '' }}</span>
+          <span v-if="ex.kind" class="chip" :class="TONE_CHIP[ex.kind.tone]">{{ ex.kind.label }}</span>
         </span>
         <span class="lb">{{ ex.label }}</span>
       </button>
@@ -64,6 +68,49 @@ h1 {
   justify-content: center;
   gap: 8px;
   margin: 12px 0 0;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+.plan {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  max-width: 720px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.plan li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 12px;
+  color: var(--text-2);
+}
+.plan .n {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 11px;
+  font-weight: 700;
+}
+.delegates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 10px 0 0;
   font-size: 12.5px;
   color: var(--text-3);
 }

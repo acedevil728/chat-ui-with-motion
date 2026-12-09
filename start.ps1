@@ -4,19 +4,23 @@
 
 .DESCRIPTION
   mock 모드 (기본): 웹 UI 만 띄운다. 백엔드 없이 예시 시나리오를 재생한다.
-  live 모드      : UI 백엔드(Spring Boot, 8080) + 웹 UI(live) 를 띄운다. Agent 서비스는 -AgentUrl (기본 http://127.0.0.1:8100).
-                   -FakeAgent 를 주면 개발용 가짜 Agent(dev/fake_agent.py)를 8100 에 같이 띄운다.
+  live 모드      : UI 백엔드(Spring Boot, 8080) + 웹 UI(live) 를 띄운다. 기본 Agent 주소는 -AgentUrl (기본 http://127.0.0.1:8100).
+                   -FakeAgent 를 주면 개발용 가짜 Agent 두 개(8100 알람 분석, 8101 테스트 실패 분석 + A2A 위임)를 같이 띄우고
+                   백엔드에 둘 다 등록한다. Agent 를 더 등록하려면 -ApiArgs 로 백엔드 설정을 넘긴다.
   종료는 stop.ps1 (또는 stop.cmd). 로그는 .run\logs\ 에 남는다.
 
 .EXAMPLE
   .\start.ps1
   .\start.ps1 -Mode live -FakeAgent
   .\start.ps1 -Mode live -AgentUrl http://10.0.0.5:8100 -NoBrowser
+  .\start.ps1 -Mode live -ApiArgs '--agents.list[1].id=rag','--agents.list[1].base-url=http://10.0.0.6:8100'
 #>
 param(
     [ValidateSet('mock', 'live')][string]$Mode = 'mock',
     [switch]$FakeAgent,
     [string]$AgentUrl = 'http://127.0.0.1:8100',
+    # UI 백엔드에 그대로 넘길 추가 설정 (예: --agents.list[1].id=... )
+    [string[]]$ApiArgs = @(),
     [int]$WebPort = 5173,
     [int]$ApiPort = 8080,
     [switch]$NoBrowser
@@ -78,7 +82,7 @@ New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
 
 $ports = @($WebPort)
 if ($Mode -eq 'live') { $ports += $ApiPort }
-if ($Mode -eq 'live' -and $FakeAgent) { $ports += ([uri]$AgentUrl).Port }
+if ($Mode -eq 'live' -and $FakeAgent) { $ports += 8100, 8101 }
 foreach ($p in $ports) {
     if (Test-PortBusy $p) { Fail "포트 $p 를 이미 다른 프로그램이 쓰고 있습니다. (stop.ps1 실행 또는 해당 프로그램 종료)" }
 }
@@ -97,15 +101,24 @@ $started = [ordered]@{}
 
 try {
     # ------------------------------------------------------------ 가짜 Agent (선택)
+    $fakeArgs = @()
     if ($Mode -eq 'live' -and $FakeAgent) {
-        Write-Step "가짜 Agent 실행 ($AgentUrl, 개발용)"
+        Write-Step '가짜 Agent 2개 실행 (개발용: 8100 알람 분석, 8101 테스트 실패 분석)'
         $py = Find-Exe 'python' @()
         if (-not $py) { Fail 'Python 을 찾을 수 없습니다 (-FakeAgent 에 필요).' }
-        $agentPort = ([uri]$AgentUrl).Port
-        $p = Start-Bg 'fake-agent' $py @('-u', (Join-Path $Root 'dev\fake_agent.py'), '--port', "$agentPort") $Root
-        $started['fake-agent'] = $p.Id
-        if (-not (Wait-Http "$AgentUrl/v1/health" 20 'fake-agent' $p)) { Fail "가짜 Agent 시작 실패 (로그: $LogDir\fake-agent.err.log)" }
-        Write-Ok "가짜 Agent  $AgentUrl"
+        $fakes = @(
+            @{ name = 'fake-alarm'; port = 8100; profile = 'alarm'; id = 'pht-alarm' },
+            @{ name = 'fake-test'; port = 8101; profile = 'test'; id = 'test-triage' }
+        )
+        $i = 0
+        foreach ($f in $fakes) {
+            $p = Start-Bg $f.name $py @('-u', (Join-Path $Root 'dev\fake_agent.py'), '--port', "$($f.port)", '--profile', $f.profile) $Root
+            $started[$f.name] = $p.Id
+            if (-not (Wait-Http "http://127.0.0.1:$($f.port)/v1/health" 20 $f.name $p)) { Fail "가짜 Agent 시작 실패 (로그: $LogDir\$($f.name).err.log)" }
+            Write-Ok "가짜 Agent  $($f.id)  http://127.0.0.1:$($f.port)"
+            $fakeArgs += "--agents.list[$i].id=$($f.id)", "--agents.list[$i].base-url=http://127.0.0.1:$($f.port)"
+            $i++
+        }
     }
 
     # ------------------------------------------------------------ UI 백엔드 (live)
@@ -128,13 +141,14 @@ try {
         }
         $env:PORT = "$ApiPort"
         $env:AGENT_BASE_URL = $AgentUrl
-        $p = Start-Bg 'api' $java @('-jar', $jar) $apiDir
+        $p = Start-Bg 'api' $java (@('-jar', $jar) + $fakeArgs + $ApiArgs) $apiDir
         $started['api'] = $p.Id
         if (-not (Wait-Http "http://localhost:$ApiPort/api/health" 60 'api' $p)) { Fail "백엔드 시작 실패 (로그: $LogDir\api.log)" }
         $health = Invoke-RestMethod "http://localhost:$ApiPort/api/health"
-        Write-Ok "UI 백엔드  http://localhost:$ApiPort  (Agent: $($health.agent))"
-        if ($health.agent -ne 'UP') {
-            Write-Host "    Agent 서비스($AgentUrl)에 연결되지 않습니다. 분석 요청은 503 이 됩니다. 테스트용으로는 -FakeAgent 를 쓰세요." -ForegroundColor Yellow
+        $agentStates = ($health.agents.PSObject.Properties | ForEach-Object { "$($_.Name)=$($_.Value)" }) -join ', '
+        Write-Ok "UI 백엔드  http://localhost:$ApiPort  (Agent: $agentStates)"
+        if (@($health.agents.PSObject.Properties | Where-Object { $_.Value -ne 'UP' }).Count -gt 0) {
+            Write-Host "    연결되지 않은 Agent 가 있습니다 (그 Agent 요청은 503). 테스트용으로는 -FakeAgent 를 쓰세요." -ForegroundColor Yellow
         }
     }
 

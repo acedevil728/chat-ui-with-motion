@@ -19,8 +19,14 @@ final class FakeAgentServer implements AutoCloseable {
 
     final List<Received> received = new CopyOnWriteArrayList<>();
     private final HttpServer server;
+    private final String name;
 
     FakeAgentServer() throws IOException {
+        this("가짜 Agent");
+    }
+
+    FakeAgentServer(String name) throws IOException {
+        this.name = name;
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
         server.createContext("/v1/", this::handle);
@@ -40,6 +46,7 @@ final class FakeAgentServer implements AutoCloseable {
             case "/v1/history" -> json(ex, 200, "[{\"thread_id\":\"th_1\",\"title\":\"PRC-E-4030 · L2612010A\",\"turns\":1}]");
             case "/v1/feedback" -> json(ex, 200, "{}");
             case "/v1/health" -> json(ex, 200, "{\"status\":\"UP\"}");
+            case "/v1/manifest" -> json(ex, 200, "{\"name\":\"" + name + "\",\"steps\":[{\"key\":\"s1\",\"title\":\"단계1\",\"kind\":\"log\"}]}");
             case "/v1/analyze/an_1/stream" -> sse(ex);
             default -> json(ex, 404, "{\"error\":\"NOT_FOUND\",\"message\":\"" + path + "\"}");
         }

@@ -11,19 +11,19 @@ import {
   IconCheck,
 } from '@tabler/icons-vue'
 import type { Evidence } from '@/types/agent'
-import { PHASES } from '@/types/agent'
+import { delegatedName } from '@/lib/format'
 import { highlight, highlightLines } from '@/lib/highlight'
 import SeriesChart from './SeriesChart.vue'
 
-const props = defineProps<{ ev: Evidence; focused?: boolean }>()
+const props = defineProps<{ ev: Evidence; stepTitle?: string; agentId: string; focused?: boolean }>()
 
 const ICON = { code: IconCode, query: IconDatabase, series: IconChartLine, case: IconHistory, log: IconFileText }
-const icon = computed(() => (props.ev.kind === 'query' && props.ev.source === 'splunk' ? IconSearch : ICON[props.ev.kind]))
-const phaseTitle = computed(() => PHASES.find((p) => p.key === props.ev.phase)?.title)
+const icon = computed(() => (props.ev.kind === 'query' && props.ev.language !== 'sql' ? IconSearch : ICON[props.ev.kind]))
+const byAgent = computed(() => delegatedName(props.ev.agent, props.agentId))
 
 const codeLines = computed(() => (props.ev.kind === 'code' ? highlightLines(props.ev.code, props.ev.lang) : []))
 const queryHtml = computed(() =>
-  props.ev.kind === 'query' ? highlight(props.ev.query, props.ev.source === 'db' ? 'sql' : 'plaintext') : '',
+  props.ev.kind === 'query' ? highlight(props.ev.query, props.ev.language === 'sql' ? 'sql' : 'plaintext') : '',
 )
 
 const ROW_LIMIT = 8
@@ -51,7 +51,7 @@ async function copy(text: string) {
       <span class="id mono">{{ ev.id }}</span>
       <component :is="icon" :size="15" class="kind" />
       <h5>{{ ev.title }}</h5>
-      <span class="phase">{{ phaseTitle }}</span>
+      <span class="phase"><template v-if="byAgent">{{ byAgent }} · </template>{{ stepTitle }}</span>
     </header>
     <p v-if="ev.summary" class="summary">{{ ev.summary }}</p>
 
@@ -78,7 +78,7 @@ async function copy(text: string) {
     <!-- SPL / SQL + 결과 -->
     <div v-else-if="ev.kind === 'query'" class="query">
       <div class="q-head">
-        <span class="src">{{ ev.source === 'splunk' ? 'SPL' : 'SQL · DB MCP' }}</span>
+        <span class="src">{{ ev.source }}{{ ev.language && ev.language !== 'text' ? ` · ${ev.language.toUpperCase()}` : '' }}</span>
         <button type="button" class="btn ghost icon sm" aria-label="쿼리 복사" @click="copy(ev.query)">
           <IconCheck v-if="copied" :size="14" /><IconCopy v-else :size="14" />
         </button>

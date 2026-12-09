@@ -1,105 +1,146 @@
 import { defineStore } from 'pinia'
 import { computed, reactive, ref } from 'vue'
+import { useStorage } from '@vueuse/core'
 import { api } from '@/api'
-import type { Feedback, HistoryItem, PhaseKey } from '@/types/agent'
-import { type AnalysisView, applyEvent, emptyAnalysis, fromRecord } from './reduce'
+import type { AgentInfo, Feedback, HistoryItem } from '@/types/agent'
+import { type AnalysisView, analysisKey, applyEvent, emptyAnalysis, fromRecord } from './reduce'
 
 export const useAnalysisStore = defineStore('analysis', () => {
-  const history = ref<HistoryItem[]>([])
-  /** thread_id → analysis_id 목록 */
+  // ---------------------------------------------------------------- Agent
+  const agents = ref<AgentInfo[]>([])
+  const agentsError = ref<string>()
+  const lastAgentId = useStorage('pht-agent.lastAgent', '')
+
+  async function loadAgents() {
+    try {
+      agents.value = await api.agents()
+      agentsError.value = undefined
+    } catch (e) {
+      agentsError.value = (e as Error).message
+    }
+  }
+
+  function agentById(id: string | undefined): AgentInfo | undefined {
+    return agents.value.find((a) => a.id === id)
+  }
+
+  /** 처음 열 Agent: 마지막 사용 → 첫 번째 UP → 첫 번째 */
+  const defaultAgentId = computed(
+    () =>
+      agentById(lastAgentId.value)?.id ?? agents.value.find((a) => a.status === 'UP')?.id ?? agents.value[0]?.id,
+  )
+
+  // ---------------------------------------------------------------- 이력·분석
+  /** agentId → 대화 목록 */
+  const history = reactive<Record<string, HistoryItem[]>>({})
+  const historyError = ref<string>()
+  /** `${agentId}:${threadId}` → 분석 키 목록 */
   const threads = reactive<Record<string, string[]>>({})
   const analyses = reactive<Record<string, AnalysisView>>({})
   const streams = new Map<string, () => void>()
-  const loadError = ref<string>()
 
   // 근거 패널 상태
-  const panel = reactive<{ open: boolean; analysisId?: string; phase?: PhaseKey; focus?: string; tick: number }>({
+  const panel = reactive<{ open: boolean; key?: string; step?: string; focus?: string; tick: number }>({
     open: false,
     tick: 0,
   })
 
-  const running = computed(() => Object.values(analyses).some((a) => a.status === 'running'))
+  const threadKey = (agentId: string, threadId: string) => `${agentId}:${threadId}`
 
-  async function refreshHistory() {
+  async function refreshHistory(agentId: string) {
     try {
-      history.value = await api.history()
-      loadError.value = undefined
+      history[agentId] = await api.history(agentId)
+      historyError.value = undefined
     } catch (e) {
-      loadError.value = (e as Error).message
+      historyError.value = (e as Error).message
     }
   }
 
-  async function loadThread(threadId: string) {
-    if (threads[threadId]?.some((id) => analyses[id]?.status === 'running')) return
-    const records = await api.threadRecords(threadId)
-    threads[threadId] = records.map((r) => r.analysis_id)
-    for (const r of records) analyses[r.analysis_id] = fromRecord(r)
+  async function loadThread(agentId: string, threadId: string) {
+    const tk = threadKey(agentId, threadId)
+    if (threads[tk]?.some((k) => analyses[k]?.status === 'running')) return
+    const records = await api.threadRecords(agentId, threadId)
+    const plan = agentById(agentId)?.steps
+    threads[tk] = records.map((r) => analysisKey(agentId, r.analysis_id))
+    for (const r of records) analyses[analysisKey(agentId, r.analysis_id)] = fromRecord(agentId, r, plan)
   }
 
-  async function submit(input: string, threadId?: string): Promise<string> {
-    const { analysis_id, thread_id } = await api.analyze({ input, thread_id: threadId })
-    analyses[analysis_id] = emptyAnalysis({ analysis_id, thread_id, input, created_at: new Date().toISOString() })
-    ;(threads[thread_id] ??= []).push(analysis_id)
-    const view = analyses[analysis_id]!
-    const close = api.stream(analysis_id, {
+  function threadAnalyses(agentId: string, threadId: string): AnalysisView[] {
+    return (threads[threadKey(agentId, threadId)] ?? []).map((k) => analyses[k]).filter((a): a is AnalysisView => !!a)
+  }
+
+  async function submit(agentId: string, input: string, threadId?: string): Promise<string> {
+    lastAgentId.value = agentId
+    const { analysis_id, thread_id } = await api.analyze(agentId, { input, thread_id: threadId })
+    const view = emptyAnalysis(
+      { agent_id: agentId, analysis_id, thread_id, input, created_at: new Date().toISOString() },
+      agentById(agentId)?.steps,
+    )
+    analyses[view.key] = view
+    ;(threads[threadKey(agentId, thread_id)] ??= []).push(view.key)
+    const live = analyses[view.key]!
+    const close = api.stream(agentId, analysis_id, {
       onEvent(ev) {
-        applyEvent(view, ev)
-        if (ev.type === 'evidence' && panel.analysisId !== analysis_id) {
-          panel.analysisId = analysis_id
-        }
-        if (ev.type === 'done' || ev.type === 'error') {
-          streams.delete(analysis_id)
-          void refreshHistory()
+        applyEvent(live, ev)
+        if (ev.type === 'done' || ev.type === 'error' || ev.type === 'input_required') {
+          streams.delete(view.key)
+          void refreshHistory(agentId)
         }
       },
       onDisconnect(reason) {
-        if (view.status === 'running') {
-          view.status = 'error'
-          view.error = reason
+        if (live.status === 'running') {
+          live.status = 'error'
+          live.error = reason
         }
-        streams.delete(analysis_id)
+        streams.delete(view.key)
       },
     })
-    streams.set(analysis_id, close)
-    panel.analysisId = analysis_id
-    void refreshHistory()
+    streams.set(view.key, close)
+    panel.key = view.key
+    void refreshHistory(agentId)
     return thread_id
   }
 
-  function stop(analysisId: string) {
-    streams.get(analysisId)?.()
-    streams.delete(analysisId)
-    const a = analyses[analysisId]
+  function stop(key: string) {
+    streams.get(key)?.()
+    streams.delete(key)
+    const a = analyses[key]
     if (a && a.status === 'running') {
       a.status = 'stopped'
       for (const s of a.steps) if (s.status === 'running') s.status = 'skipped'
+      void refreshHistory(a.agent_id)
     }
-    void refreshHistory()
   }
 
-  async function sendFeedback(fb: Feedback) {
-    await api.feedback(fb)
-    const a = analyses[fb.analysis_id]
-    if (a) a.feedback = fb
+  async function sendFeedback(key: string, fb: Feedback) {
+    const a = analyses[key]
+    if (!a) return
+    await api.feedback(a.agent_id, fb)
+    a.feedback = fb
   }
 
-  function openEvidence(analysisId: string, opts: { phase?: PhaseKey; focus?: string } = {}) {
+  function openEvidence(key: string, opts: { step?: string; focus?: string } = {}) {
     panel.open = true
-    panel.analysisId = analysisId
-    panel.phase = opts.phase
+    panel.key = key
+    panel.step = opts.step
     panel.focus = opts.focus
     panel.tick++
   }
 
   return {
+    agents,
+    agentsError,
+    lastAgentId,
+    defaultAgentId,
+    loadAgents,
+    agentById,
     history,
-    threads,
+    historyError,
     analyses,
     panel,
-    running,
-    loadError,
     refreshHistory,
     loadThread,
+    threadAnalyses,
     submit,
     stop,
     sendFeedback,

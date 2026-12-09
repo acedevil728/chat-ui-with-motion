@@ -39,9 +39,9 @@ public class AgentGateway {
                 .build();
     }
 
-    /** JSON 요청. body 가 null 이면 GET */
-    public AgentResponse call(String method, String path, byte[] body, String requestId) {
-        HttpRequest.Builder b = request(path, requestId).timeout(props.readTimeout()).header("Accept", "application/json");
+    /** JSON 요청. body 가 null 이면 GET. base = Agent 주소 (설정 agents.list[].base-url) */
+    public AgentResponse call(URI base, String method, String path, byte[] body, String requestId) {
+        HttpRequest.Builder b = request(base, path, requestId).timeout(props.readTimeout()).header("Accept", "application/json");
         if (body == null) {
             b.method(method, HttpRequest.BodyPublishers.noBody());
         } else {
@@ -62,8 +62,8 @@ public class AgentGateway {
      * SSE 스트림을 연다. 호출자가 반환된 스트림을 반드시 닫아야 한다 (닫으면 Agent 쪽 연결도 끊긴다).
      * 스트림에는 응답 타임아웃을 두지 않는다 (분석이 오래 걸릴 수 있음, 상한은 spring.mvc.async.request-timeout).
      */
-    public AgentStream openStream(String path, String requestId) {
-        HttpRequest req = request(path, requestId).header("Accept", "text/event-stream").GET().build();
+    public AgentStream openStream(URI base, String path, String requestId) {
+        HttpRequest req = request(base, path, requestId).header("Accept", "text/event-stream").GET().build();
         try {
             HttpResponse<InputStream> res = http.send(req, HttpResponse.BodyHandlers.ofInputStream());
             return new AgentStream(res.statusCode(), contentType(res), res.body());
@@ -75,8 +75,8 @@ public class AgentGateway {
         }
     }
 
-    private HttpRequest.Builder request(String path, String requestId) {
-        URI uri = URI.create(props.baseUrl().toString().replaceAll("/+$", "") + API_PREFIX + path);
+    private HttpRequest.Builder request(URI base, String path, String requestId) {
+        URI uri = URI.create(base.toString().replaceAll("/+$", "") + API_PREFIX + path);
         HttpRequest.Builder b = HttpRequest.newBuilder(uri);
         if (requestId != null) {
             b.header("X-Request-Id", requestId);

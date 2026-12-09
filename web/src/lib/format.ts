@@ -1,10 +1,11 @@
-import type { Verdict } from '@/types/agent'
+import type { AgentRef, Tone } from '@/types/agent'
 
-export const VERDICT_LABEL: Record<Verdict, string> = {
-  fault: '실제 장애',
-  normal_reason: '정상 사유',
-  noise: '정상 범위 노이즈',
-  pending: '판단 보류',
+/** Tone → 공용 칩 클래스 (styles/base.css 의 .chip.ok 등) */
+export const TONE_CHIP: Record<Tone, string> = { fault: 'fail', warn: 'warn', ok: 'ok', info: 'info', neutral: 'muted' }
+
+/** 이 step·근거를 수행한 Agent 가 선택한 Agent 와 다를 때만 이름을 돌려준다 (A2A 표시용) */
+export function delegatedName(agent: AgentRef | undefined, selectedAgentId: string): string | undefined {
+  return agent && agent.id !== selectedAgentId ? agent.name : undefined
 }
 
 export const CONFIDENCE_LABEL = { high: '높음', medium: '보통', low: '낮음' } as const

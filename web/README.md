@@ -1,6 +1,6 @@
-# PHT Alarm Agent — Web UI
+# Agent Console — Web UI
 
-Photo 공정 알람 자동 분석 Agent의 웹 화면입니다 (과제정의서 §7.9).
+여러 Agent 가 함께 쓰는 범용 웹 화면입니다 (과제정의서 §7.9). 첫 Agent 는 Photo 공정 알람 분석 Agent.
 Vue 3 + Vite + TypeScript로 만들었고, Agent 진행 상황을 SSE로 받아 채팅 형태로 보여 줍니다.
 
 ## 실행
@@ -19,7 +19,7 @@ npm run dev
 
 | 모드 | 설정 | 동작 |
 |---|---|---|
-| mock (기본) | `VITE_API_MODE=mock` | 백엔드 없이 예시 시나리오 6종(S3, S15, S18, S24, S6, S26)의 SSE 이벤트를 재생합니다. 이력은 브라우저 localStorage에 저장됩니다. **실제 분석 결과가 아닙니다.** |
+| mock (기본) | `VITE_API_MODE=mock` | 백엔드 없이 예시 Agent 두 개를 재생합니다: Photo 알람 분석(7단계, 시나리오 6종), 테스트 실패 분석(5단계, A2A 위임·추가 정보 요청 예시). 이력은 브라우저 localStorage 에 Agent 별로 저장됩니다. **실제 분석 결과가 아닙니다.** |
 | live | `VITE_API_MODE=live` | `/api`를 UI 백엔드(`agent-ui/api`, `VITE_API_PROXY`, 기본 http://localhost:8080)로 프록시합니다. |
 
 `.env.example`을 `.env`로 복사해서 바꿉니다.
@@ -40,30 +40,40 @@ npm run build
 
 폰트·아이콘·라이브러리는 모두 로컬 번들에 포함되며 외부 CDN을 쓰지 않습니다.
 
-## API 계약 (live 모드)
+## API 계약 (live 모드) — 여러 Agent 공용
 
-타입 정의: `src/types/agent.ts`
+기준: [agent/API.md](../../agent/API.md) (Agent 서비스 계약), 타입: `src/types/agent.ts`. 설계 배경: [../docs/DESIGN.md](../docs/DESIGN.md)
 
 | API | 내용 |
 |---|---|
-| `POST /api/analyze` | `{ input, thread_id? }` → `{ analysis_id, thread_id }` |
-| `GET /api/analyze/{analysis_id}/stream` | SSE. 이벤트 이름 = `step_start` · `tool_call` · `evidence` · `step_end` · `report_delta` · `done` · `error`, `data` = JSON |
-| `GET /api/history` | 대화(thread) 목록 `HistoryItem[]` |
-| `GET /api/thread/{thread_id}` | 대화의 분석 기록 `AnalysisRecord[]` (저장된 이벤트를 화면이 재생해서 복원) |
-| `GET /api/report/{analysis_id}` | 리포트 1건 (부록 B) |
-| `POST /api/feedback` | `{ analysis_id, rating, actual_cause?, comment? }` |
-| `GET /api/examples` | 데모용 예시 알람 |
+| `GET /api/agents` | 등록된 Agent 목록 (각 Agent manifest + 상태 UP/DOWN) |
+| `POST /api/agents/{agentId}/analyze` | `{ input, thread_id? }` → `{ analysis_id, thread_id }` |
+| `GET /api/agents/{agentId}/analyze/{analysis_id}/stream` | SSE: `plan` · `step_start` · `tool_call` · `evidence` · `step_end` · `report_delta` · `input_required` · `done` · `error` |
+| `GET /api/agents/{agentId}/history` | 대화 목록 |
+| `GET /api/agents/{agentId}/thread/{thread_id}` | 대화의 분석 기록 (저장된 이벤트를 화면이 재생해서 복원) |
+| `GET /api/agents/{agentId}/report/{analysis_id}` | 분석 1건 |
+| `POST /api/agents/{agentId}/feedback` | `{ analysis_id, rating, correction?, comment? }` |
+| `GET /api/agents/{agentId}/examples` | 데모용 예시 입력 |
 
-- `step_start` / `tool_call` / `step_end`의 `phase`는 표시 단계 7개 중 하나입니다: `definition`, `code`, `splunk`, `db`, `resource`, `cases`, `report`
-- 근거 ID(`E1`…)는 리포트 본문에서 `[E1]`로 인용하면 화면에서 근거 패널 링크가 됩니다.
-- `done.report.masking`에 `{ token, value }`를 주면, 화면이 복원된 Recipe ID를 표시하고 "LLM에는 토큰으로 전달됨"을 안내합니다. LLM 트레이스 저장본은 마스킹 상태를 유지해야 합니다.
-- 리포트 Markdown의 원시 HTML은 렌더링하지 않고, 결과 HTML은 DOMPurify로 정리합니다.
+- 단계(step)는 Agent 마다 다르다. 분석 시작 때 `plan` 으로 받고(없으면 manifest 의 기본 계획), 계획에 없던 단계가 오면 그때 추가한다.
+- A2A: 다른 Agent 가 수행한 단계·근거는 `agent`(수행 Agent)·`parent`(상위 단계)로 오고, 화면은 이름 배지·들여쓰기로 보여 준다.
+- 결과는 `done.report`(표시용 요약·섹션·기여 Agent) + `report_delta`(Markdown 본문). Agent 고유 결과는 `report.data` 에 그대로 둔다.
+- 근거 ID(`E1`…)를 본문에서 `[E1]` 로 인용하면 근거 패널 링크가 된다. 원시 HTML 은 렌더링하지 않고 DOMPurify 로 정리한다.
+
+### 화면 주소
+
+| 주소 | 화면 |
+|---|---|
+| `/` | 마지막에 쓴 Agent 로 이동 |
+| `/a/{agentId}` | 그 Agent 의 새 대화 (manifest 의 소개·단계·예시) |
+| `/a/{agentId}/t/{threadId}` | 대화 |
+| `/motion-lab` | 모션 테마 미리보기 |
 
 ## 구조
 
 ```
 src/
-  api/            live.ts(EventSource) · mock/(시나리오 재생) · types.ts
+  api/            live.ts(EventSource) · mock/(예시 Agent 2개 재생) · types.ts
   stores/         analysis.ts(Pinia) · reduce.ts(이벤트 → 화면 상태)
   components/
     progress/     StepList · ProgressCard (로더·진행 맵은 선택된 모션 테마에서)

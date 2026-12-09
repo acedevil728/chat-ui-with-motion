@@ -8,7 +8,7 @@ import DevHero from './DevHero.vue'
 export default defineMotionTheme({
   id: 'dev',
   label: '개발자',
-  description: '터미널 실행, Agent↔코드·로그·DB·서버 사이 데이터 전송, DB 조회, 테스트 실행',
+  description: '터미널 실행, Agent↔단계 대상 사이 데이터 전송, 단계 종류별 작업 모션(DB 조회·로그·테스트·위임 등)',
   progressCaption: '진행 중인 단계로 요청·응답 패킷이 오감',
   order: 2,
   accent: {

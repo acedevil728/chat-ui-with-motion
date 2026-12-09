@@ -7,7 +7,7 @@ import { MOTION_THEMES } from '@/motion/registry'
 import type { MotionTheme, RunState, StepState } from '@/motion/types'
 import { useTheme } from '@/composables/theme'
 import { useMotionTheme } from '@/motion/useMotionTheme'
-import { PHASES, type StepStatus } from '@/types/agent'
+import type { StepDef, StepStatus } from '@/types/agent'
 
 const { selected } = useMotionTheme()
 const { isDark } = useTheme()
@@ -18,37 +18,75 @@ function accentVars(t: MotionTheme) {
   return c ? { '--accent': c.accent, '--accent-soft': c.accentSoft, '--accent-ink': c.accentInk } : {}
 }
 
-// 자동 재생: 7단계를 차례로 진행 → 완료 → 다시 처음
-const OUTCOME: StepStatus[] = ['ok', 'ok', 'warn', 'ok', 'skipped', 'ok', 'ok']
-const tick = ref(0)
-const timer = setInterval(() => (tick.value = (tick.value + 1) % (PHASES.length + 3)), 1600)
-onBeforeUnmount(() => clearInterval(timer))
-
-const live = computed(() => {
-  const k = Math.min(tick.value, PHASES.length)
-  const steps: StepState[] = PHASES.map((p, i) => ({
-    phase: p.key,
-    status: i < k ? OUTCOME[i]! : i === k ? 'running' : 'pending',
-  }))
-  const state: RunState = k >= PHASES.length ? 'done' : 'running'
-  return { steps, state, progress: k / PHASES.length, active: k < PHASES.length ? PHASES[k]!.key : undefined }
-})
-
-const FIXED: { name: string; state: RunState; steps: StepState[]; progress: number }[] = [
-  { name: '대기', state: 'idle', steps: PHASES.map((p) => ({ phase: p.key, status: 'pending' })), progress: 0 },
+// step 수·종류가 다른 예시 계획 (Agent 마다 다르다는 것을 확인)
+const PLANS: { name: string; steps: StepDef[] }[] = [
   {
-    name: '원인 발견 후 완료',
-    state: 'done',
-    steps: PHASES.map((p, i) => ({ phase: p.key, status: (['ok', 'ok', 'fail', 'warn', 'skipped', 'ok', 'ok'] as StepStatus[])[i]! })),
-    progress: 1,
+    name: '7단계 (알람 분석)',
+    steps: [
+      { key: 'definition', title: '알람 정의 조회', short: '정의', kind: 'lookup' },
+      { key: 'code', title: '코드·문서 읽기', short: '코드', kind: 'code' },
+      { key: 'splunk', title: 'Splunk 추적', short: '로그', kind: 'log' },
+      { key: 'db', title: 'DB 이력 대조', short: 'DB', kind: 'db' },
+      { key: 'resource', title: '리소스 확인', short: '서버', kind: 'server' },
+      { key: 'cases', title: '유사 사례', short: '사례', kind: 'search' },
+      { key: 'report', title: '리포트', short: '리포트', kind: 'report' },
+    ],
   },
   {
-    name: '오류로 중단',
-    state: 'error',
-    steps: PHASES.map((p, i) => ({ phase: p.key, status: i < 3 ? 'ok' : i === 3 ? 'fail' : 'pending' })),
-    progress: 3 / 7,
+    name: '5단계 + A2A 위임 (테스트 실패 분석)',
+    steps: [
+      { key: 'ci_log', title: 'CI 로그 수집', short: '로그', kind: 'log' },
+      { key: 'rerun', title: '재실행', short: '재실행', kind: 'test' },
+      { key: 'diff', title: '변경 코드', short: '코드', kind: 'code' },
+      { key: 'delegate_log', title: '로그 분석 위임', short: '위임', kind: 'delegate' },
+      { key: 'report', title: '리포트', short: '리포트', kind: 'report' },
+    ],
+  },
+  {
+    name: '3단계 (요약)',
+    steps: [
+      { key: 'fetch', title: '자료 수집', short: '수집', kind: 'generic' },
+      { key: 'think', title: 'LLM 요약', short: '요약', kind: 'llm' },
+      { key: 'report', title: '정리', short: '정리', kind: 'report' },
+    ],
   },
 ]
+const planIdx = ref(0)
+const plan = computed(() => PLANS[planIdx.value]!.steps)
+
+// 자동 재생: 단계를 차례로 진행 → 완료 → 다시 처음
+const OUTCOME: StepStatus[] = ['ok', 'ok', 'warn', 'ok', 'skipped', 'ok', 'ok', 'ok', 'ok', 'ok']
+const tick = ref(0)
+const timer = setInterval(() => (tick.value = (tick.value + 1) % (plan.value.length + 3)), 1600)
+onBeforeUnmount(() => clearInterval(timer))
+const asState = (d: StepDef, status: StepStatus): StepState => ({ key: d.key, status, title: d.title, short: d.short, kind: d.kind })
+
+const live = computed(() => {
+  const n = plan.value.length
+  const k = Math.min(tick.value, n)
+  const steps = plan.value.map((d, i) => asState(d, i < k ? OUTCOME[i]! : i === k ? 'running' : 'pending'))
+  const state: RunState = k >= n ? 'done' : 'running'
+  return { steps, state, progress: k / n, active: k < n ? plan.value[k]!.key : undefined }
+})
+
+const fixed = computed<{ name: string; state: RunState; steps: StepState[]; progress: number }[]>(() => {
+  const n = plan.value.length
+  return [
+    { name: '대기', state: 'idle', steps: plan.value.map((d) => asState(d, 'pending')), progress: 0 },
+    {
+      name: '문제 발견 후 완료',
+      state: 'done',
+      steps: plan.value.map((d, i) => asState(d, i === 1 ? 'fail' : i === 2 ? 'warn' : i === n - 2 ? 'skipped' : 'ok')),
+      progress: 1,
+    },
+    {
+      name: '오류로 중단',
+      state: 'error',
+      steps: plan.value.map((d, i) => asState(d, i < 1 ? 'ok' : i === 1 ? 'fail' : 'pending')),
+      progress: 1 / n,
+    },
+  ]
+})
 const LOADER_STATES: RunState[] = ['idle', 'running', 'done', 'error']
 </script>
 
@@ -60,6 +98,12 @@ const LOADER_STATES: RunState[] = ['idle', 'running', 'done', 'error']
         등록된 테마 {{ MOTION_THEMES.length }}개. 새 테마는 <code>src/motion/themes/&lt;id&gt;/index.ts</code> 를 추가하면 자동으로 나타난다.
         라이트/다크와 OS '동작 줄이기'에서도 확인할 것.
       </p>
+      <label class="plan-pick">
+        예시 단계
+        <select v-model.number="planIdx">
+          <option v-for="(p, i) in PLANS" :key="p.name" :value="i">{{ p.name }}</option>
+        </select>
+      </label>
       <RouterLink to="/" class="btn">채팅으로</RouterLink>
     </header>
 
@@ -89,12 +133,12 @@ const LOADER_STATES: RunState[] = ['idle', 'running', 'done', 'error']
             :state="live.state"
             :steps="live.steps"
             :progress="live.progress"
-            :active-phase="live.active"
+            :active-step="live.active"
             :size="140"
           />
           <figcaption>자동 재생 ({{ live.active ?? live.state }})</figcaption>
         </figure>
-        <figure v-for="f in FIXED" :key="f.name">
+        <figure v-for="f in fixed" :key="f.name">
           <component :is="t.components.ProgressMap" :state="f.state" :steps="f.steps" :progress="f.progress" :size="140" />
           <figcaption>{{ f.name }}</figcaption>
         </figure>
@@ -144,6 +188,21 @@ header p {
 }
 .btn {
   text-decoration: none;
+}
+.plan-pick {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.plan-pick select {
+  height: 30px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
 }
 .theme {
   border: 1px solid var(--border);

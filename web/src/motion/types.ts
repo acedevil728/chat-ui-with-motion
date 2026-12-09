@@ -2,15 +2,22 @@
 // 테마 하나 = 아래 4개 슬롯 컴포넌트 + 이름·설명·(선택) 강조색. src/motion/themes/<id>/index.ts 에서 defineMotionTheme 로 등록한다.
 // 슬롯 props 는 모든 테마가 같은 것을 받는다. 테마는 필요한 props 만 쓰면 된다.
 import type { Component } from 'vue'
-import type { PhaseKey, StepStatus } from '@/types/agent'
+import type { AgentRef, StepKind, StepStatus } from '@/types/agent'
 
 /** 분석 전체 상태 */
 export type RunState = 'idle' | 'running' | 'done' | 'error'
 
-/** 단계별 상태 (진행 카드의 7단계와 같은 순서·키) */
+/** 단계별 상태. step 개수·이름은 Agent 마다 다르다 (최상위 step 만 전달, 하위 step 은 부모 진행으로 표현) */
 export interface StepState {
-  phase: PhaseKey
+  key: string
   status: StepStatus
+  title?: string
+  /** 좁은 자리용 짧은 이름 (없으면 title 앞부분) */
+  short?: string
+  /** 아이콘·모션 선택용 종류 (모르면 generic 처리) */
+  kind?: StepKind
+  /** 다른 Agent 가 수행한 step (A2A) */
+  agent?: AgentRef
 }
 
 /** 슬롯 1. 로더 — 진행 카드 머리(작게, 기본 34px). "분석 중"을 알린다 */
@@ -21,12 +28,12 @@ export interface LoaderProps {
 
 /** 슬롯 2. 진행 맵 — 진행 카드 본문 왼쪽(기본 140px). 단계 진행률·현재 단계를 보여 준다 */
 export interface ProgressMapProps {
-  /** 0~1, 끝난 단계 수 / 전체 단계 수 */
+  /** 0~1, 끝난 단계 수 / 전체 단계 수 (단계 수는 Agent 마다 다름) */
   progress: number
   state: RunState
   steps: StepState[]
-  /** 지금 진행 중인 단계 (없으면 undefined) */
-  activePhase?: PhaseKey
+  /** 지금 진행 중인 단계 key (없으면 undefined) */
+  activeStep?: string
   size?: number
 }
 
