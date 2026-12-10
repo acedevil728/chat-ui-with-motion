@@ -173,6 +173,32 @@ def make_handler(profile: str):
                 return self._json(200, {})
             self._json(404, {"error": "NOT_FOUND", "message": self.path})
 
+        def _delete_thread(self, tid: str) -> int:
+            aids = THREADS.get(tid)
+            if aids is None:
+                return 0
+            if any(RECORDS[a]["status"] == "running" for a in aids):
+                return -1
+            for a in THREADS.pop(tid):
+                RECORDS.pop(a, None)
+            return len(aids)
+
+        def do_DELETE(self):
+            p = self.path.split("?")[0]
+            if p == "/v1/history":
+                results = [self._delete_thread(t) for t in list(THREADS)]
+                return self._json(200, {"deleted_threads": sum(n > 0 for n in results),
+                                        "skipped_running": sum(n < 0 for n in results)})
+            m = re.fullmatch(r"/v1/thread/([\w-]+)", p)
+            if m:
+                n = self._delete_thread(m.group(1))
+                if n == 0:
+                    return self._json(404, {"error": "NOT_FOUND", "message": m.group(1)})
+                if n < 0:
+                    return self._json(409, {"error": "CONFLICT", "message": "분석이 진행 중인 대화는 지울 수 없습니다"})
+                return self._json(200, {"deleted": n})
+            self._json(404, {"error": "NOT_FOUND", "message": p})
+
         def do_GET(self):
             p = self.path.split("?")[0]
             if p == "/v1/health":

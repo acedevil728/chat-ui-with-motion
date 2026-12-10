@@ -1,23 +1,29 @@
 ﻿<#
 .SYNOPSIS
-  Agent UI 를 한 번에 실행한다 (웹 UI + 필요하면 UI 백엔드, 가짜 Agent).
+  Agent UI 를 한 번에 실행한다 (실제 Agent + UI 백엔드 + 웹 UI).
 
 .DESCRIPTION
-  mock 모드 (기본): 웹 UI 만 띄운다. 백엔드 없이 예시 시나리오를 재생한다.
-  live 모드      : UI 백엔드(Spring Boot, 8080) + 웹 UI(live) 를 띄운다. 기본 Agent 주소는 -AgentUrl (기본 http://127.0.0.1:8100).
-                   -FakeAgent 를 주면 개발용 가짜 Agent 두 개(8100 알람 분석, 8101 테스트 실패 분석 + A2A 위임)를 같이 띄우고
-                   백엔드에 둘 다 등록한다. Agent 를 더 등록하려면 -ApiArgs 로 백엔드 설정을 넘긴다.
+  live 모드 (기본): 실제 Agent(..\agent\service.py) 두 개(8100 알람 분석, 8101 정합성 점검) + UI 백엔드(Spring Boot, 8080)
+                   + 웹 UI(5173) 를 띄우고 백엔드에 두 Agent 를 등록한다. Anthropic API 를 부르므로 분석 1건마다 비용이 든다
+                   (agent\.env 에 키 필요).
+                   -AgentUrl 을 주면 Agent 를 띄우지 않고 이미 떠 있는 그 주소에 연결한다.
+                   -FakeAgent 를 주면 실제 Agent 대신 개발용 가짜 Agent 두 개(8100 알람 분석, 8101 테스트 실패 분석 + A2A 위임)를 띄운다.
+                   Agent 를 더 등록하려면 -ApiArgs 로 백엔드 설정을 넘긴다.
+  mock 모드      : -Mode mock. 웹 UI 만 띄운다. 백엔드 없이 예시 시나리오를 재생한다 (실제 분석 아님).
   종료는 stop.ps1 (또는 stop.cmd). 로그는 .run\logs\ 에 남는다.
 
 .EXAMPLE
-  .\start.ps1
-  .\start.ps1 -Mode live -FakeAgent
-  .\start.ps1 -Mode live -AgentUrl http://10.0.0.5:8100 -NoBrowser
-  .\start.ps1 -Mode live -ApiArgs '--agents.list[1].id=rag','--agents.list[1].base-url=http://10.0.0.6:8100'
+  .\start.ps1                       # 실제 Agent 2개 + 백엔드 + 웹
+  .\start.ps1 -FakeAgent            # 가짜 Agent 로 (API 비용 없음)
+  .\start.ps1 -Mode mock            # 웹 UI 만 (예시 재생)
+  .\start.ps1 -AgentUrl http://10.0.0.5:8100 -NoBrowser
+  .\start.ps1 -ApiArgs '--agents.list[1].id=rag','--agents.list[1].base-url=http://10.0.0.6:8100'
 #>
 param(
-    [ValidateSet('mock', 'live')][string]$Mode = 'mock',
+    [ValidateSet('mock', 'live')][string]$Mode = 'live',
     [switch]$FakeAgent,
+    # (예전 옵션, 지금은 기본 동작) 실제 Agent 서비스 (..\agent\service.py) 를 8100·8101 에 띄운다
+    [switch]$RealAgent,
     [string]$AgentUrl = 'http://127.0.0.1:8100',
     # UI 백엔드에 그대로 넘길 추가 설정 (예: --agents.list[1].id=... )
     [string[]]$ApiArgs = @(),
@@ -82,7 +88,10 @@ New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
 
 $ports = @($WebPort)
 if ($Mode -eq 'live') { $ports += $ApiPort }
-if ($Mode -eq 'live' -and $FakeAgent) { $ports += 8100, 8101 }
+if ($FakeAgent -and $RealAgent) { Fail '-FakeAgent 와 -RealAgent 는 함께 쓸 수 없습니다.' }
+# live 모드에서 -FakeAgent 도 -AgentUrl 도 없으면 실제 Agent 를 띄운다
+$useReal = ($Mode -eq 'live') -and -not $FakeAgent -and ($RealAgent -or -not $PSBoundParameters.ContainsKey('AgentUrl'))
+if ($Mode -eq 'live' -and ($FakeAgent -or $useReal)) { $ports += 8100, 8101 }
 foreach ($p in $ports) {
     if (Test-PortBusy $p) { Fail "포트 $p 를 이미 다른 프로그램이 쓰고 있습니다. (stop.ps1 실행 또는 해당 프로그램 종료)" }
 }
@@ -117,6 +126,28 @@ try {
             if (-not (Wait-Http "http://127.0.0.1:$($f.port)/v1/health" 20 $f.name $p)) { Fail "가짜 Agent 시작 실패 (로그: $LogDir\$($f.name).err.log)" }
             Write-Ok "가짜 Agent  $($f.id)  http://127.0.0.1:$($f.port)"
             $fakeArgs += "--agents.list[$i].id=$($f.id)", "--agents.list[$i].base-url=http://127.0.0.1:$($f.port)"
+            $i++
+        }
+    }
+
+    # ------------------------------------------------------------ 실제 Agent (선택)
+    if ($useReal) {
+        Write-Step '실제 Agent 2개 실행 (8100 알람 분석, 8101 정합성 점검)'
+        $py = Find-Exe 'python' @()
+        if (-not $py) { Fail 'Python 을 찾을 수 없습니다 (-RealAgent 에 필요).' }
+        $agentDir = Join-Path (Split-Path $Root) 'agent'
+        if (-not (Test-Path (Join-Path $agentDir 'service.py'))) { Fail "Agent 폴더를 찾을 수 없습니다: $agentDir" }
+        $reals = @(
+            @{ name = 'agent-alarm'; port = 8100; item = 'alarm'; id = 'pht-alarm' },
+            @{ name = 'agent-consistency'; port = 8101; item = 'consistency'; id = 'pht-consistency' }
+        )
+        $i = 0
+        foreach ($a in $reals) {
+            $p = Start-Bg $a.name $py @('-u', (Join-Path $agentDir 'service.py'), '--item', $a.item, '--port', "$($a.port)") $agentDir
+            $started[$a.name] = $p.Id
+            if (-not (Wait-Http "http://127.0.0.1:$($a.port)/v1/health" 30 $a.name $p)) { Fail "Agent 시작 실패 (로그: $LogDir\$($a.name).log, .err.log)" }
+            Write-Ok "Agent      $($a.id)  http://127.0.0.1:$($a.port)"
+            $fakeArgs += "--agents.list[$i].id=$($a.id)", "--agents.list[$i].base-url=http://127.0.0.1:$($a.port)"
             $i++
         }
     }

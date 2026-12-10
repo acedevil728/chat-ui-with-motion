@@ -24,6 +24,10 @@ export interface AgentApi {
   stream(agentId: string, analysisId: string, handlers: StreamHandlers): () => void
   history(agentId: string): Promise<HistoryItem[]>
   threadRecords(agentId: string, threadId: string): Promise<AnalysisRecord[]>
+  /** 대화 하나 삭제. 분석이 진행 중이면 실패(409) */
+  deleteThread(agentId: string, threadId: string): Promise<void>
+  /** 대화 이력 전체 삭제. 진행 중인 대화는 남는다 */
+  clearHistory(agentId: string): Promise<void>
   feedback(agentId: string, fb: Feedback): Promise<void>
   examples(agentId: string): Promise<ExampleInput[]>
 }

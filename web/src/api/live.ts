@@ -77,6 +77,14 @@ export const liveApi: AgentApi = {
     return json<AnalysisRecord[]>(await fetch(`${agentBase(agentId)}/thread/${enc(threadId)}`))
   },
 
+  async deleteThread(agentId, threadId) {
+    await json(await fetch(`${agentBase(agentId)}/thread/${enc(threadId)}`, { method: 'DELETE' }))
+  },
+
+  async clearHistory(agentId) {
+    await json(await fetch(`${agentBase(agentId)}/history`, { method: 'DELETE' }))
+  },
+
   async feedback(agentId, fb) {
     await json(
       await fetch(`${agentBase(agentId)}/feedback`, {

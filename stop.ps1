@@ -37,7 +37,7 @@ if (Test-Path $PidFile) {
         foreach ($c in $conns) {
             $proc = Get-CimInstance Win32_Process -Filter "ProcessId = $($c.OwningProcess)" -ErrorAction SilentlyContinue
             # 이 폴더(agent-ui)에서 띄운 프로세스만 종료
-            if ($proc -and $proc.CommandLine -and ($proc.CommandLine -like "*agent-ui*" -or $proc.CommandLine -like "*pht-agent-ui-api*" -or $proc.CommandLine -like "*fake_agent.py*")) {
+            if ($proc -and $proc.CommandLine -and ($proc.CommandLine -like "*agent-ui*" -or $proc.CommandLine -like "*pht-agent-ui-api*" -or $proc.CommandLine -like "*fake_agent.py*" -or $proc.CommandLine -like "*agent\service.py*")) {
                 Stop-Tree ([int]$c.OwningProcess) "port $port ($($proc.Name))"
                 $stopped++
             } elseif ($proc) {

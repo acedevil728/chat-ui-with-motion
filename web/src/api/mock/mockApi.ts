@@ -197,6 +197,23 @@ export const mockApi: AgentApi = {
     return load()[agentId]?.[threadId]?.records ?? []
   },
 
+  async deleteThread(agentId, threadId) {
+    const store = load()
+    const th = store[agentId]?.[threadId]
+    if (!th) throw new Error('HTTP 404 — 대화 없음')
+    if (th.records.some((r) => r.status === 'running')) throw new Error('HTTP 409 — 분석이 진행 중인 대화는 지울 수 없습니다')
+    delete store[agentId][threadId]
+    save(store)
+  },
+
+  async clearHistory(agentId) {
+    const store = load()
+    for (const [tid, th] of Object.entries(store[agentId] ?? {})) {
+      if (!th.records.some((r) => r.status === 'running')) delete store[agentId][tid]
+    }
+    save(store)
+  },
+
   async feedback(agentId, fb) {
     const store = load()
     const rec = findRecord(store, agentId, fb.analysis_id)

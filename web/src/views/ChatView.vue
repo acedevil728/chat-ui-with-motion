@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useScroll, useResizeObserver } from '@vueuse/core'
-import { IconLayoutSidebarLeftExpand, IconFiles } from '@tabler/icons-vue'
+import { IconLayoutSidebarLeftExpand, IconFiles, IconListSearch } from '@tabler/icons-vue'
 import { useAnalysisStore } from '@/stores/analysis'
 import { useLayout } from '@/composables/layout'
 import { api } from '@/api'
@@ -11,6 +11,7 @@ import UserMessage from '@/components/chat/UserMessage.vue'
 import AgentMessage from '@/components/chat/AgentMessage.vue'
 import Composer from '@/components/chat/Composer.vue'
 import EmptyState from '@/components/chat/EmptyState.vue'
+import QuestionsDialog from '@/components/chat/QuestionsDialog.vue'
 
 const props = defineProps<{ agentId?: string; threadId?: string }>()
 const store = useAnalysisStore()
@@ -19,6 +20,7 @@ const { sideOpen } = useLayout()
 
 const examples = ref<ExampleInput[]>([])
 const loadErr = ref<string>()
+const questionsOpen = ref(false)
 const sendErr = ref<string>()
 const scroller = ref<HTMLElement>()
 const inner = ref<HTMLElement>()
@@ -99,6 +101,18 @@ async function send(text: string) {
   }
 }
 
+// 테스트 질문 팝업에서 고른 질문은 새 대화로 분석한다
+async function pickQuestion(ex: ExampleInput) {
+  if (!props.agentId) return
+  sendErr.value = undefined
+  try {
+    const tid = await store.submit(props.agentId, ex.input)
+    await router.push(`/a/${props.agentId}/t/${tid}`)
+  } catch (e) {
+    sendErr.value = `요청 실패: ${(e as Error).message}`
+  }
+}
+
 function stop() {
   const a = turns.value.find((x) => x.status === 'running')
   if (a) store.stop(a.key)
@@ -120,6 +134,17 @@ function togglePanel() {
         <span v-if="agent" class="agent-name">{{ agent.name }}</span>
         <span class="mono">{{ threadId ? (title ?? '대화') : '새 대화' }}</span>
       </h2>
+      <span class="spacer" />
+      <button
+        v-if="examples.length"
+        type="button"
+        class="btn ghost"
+        :class="{ on: questionsOpen }"
+        aria-haspopup="dialog"
+        @click="questionsOpen = true"
+      >
+        <IconListSearch :size="16" /> 테스트 질문 <span class="count">{{ examples.length }}</span>
+      </button>
       <button
         v-if="lastAnalysis?.evidence.length"
         type="button"
@@ -131,11 +156,22 @@ function togglePanel() {
         <IconFiles :size="16" /> 근거
       </button>
     </header>
+    <QuestionsDialog
+      v-model:open="questionsOpen"
+      :examples="examples"
+      :agent-name="agent?.name"
+      :disabled="!agent || agent.status !== 'UP' || running"
+      @pick="pickQuestion"
+    />
 
     <div ref="scroller" class="scroll scroll-thin">
       <div ref="inner" class="thread">
         <p v-if="agentId && store.agents.length && !agent" class="err">'{{ agentId }}' Agent 가 없습니다. 왼쪽에서 Agent 를 고르세요.</p>
-        <EmptyState v-else-if="!threadId && agent" :agent="agent" :examples="examples" :mode="api.mode" @pick="send($event.input)" />
+        <EmptyState v-else-if="!threadId && agent" :agent="agent" :examples="examples.slice(0, 6)" :mode="api.mode" @pick="send($event.input)" />
+        <p v-if="!threadId && agent && examples.length > 6" class="more">
+          질문 {{ examples.length - 6 }}건 더 —
+          <button type="button" class="link" @click="questionsOpen = true">테스트 질문 모두 보기</button>
+        </p>
         <p v-if="store.agentsError" class="err">Agent 목록을 불러오지 못했습니다: {{ store.agentsError }}</p>
         <p v-if="loadErr" class="err">대화를 불러오지 못했습니다: {{ loadErr }}</p>
         <template v-for="a in turns" :key="a.key">
@@ -150,7 +186,6 @@ function togglePanel() {
       <Composer
         :running="running"
         :disabled="!agent || agent.status !== 'UP'"
-        :examples="examples"
         :placeholder="waitingInput ? 'Agent 의 질문에 답해 주세요' : threadId ? '이어서 질문하거나 추가 입력을 붙여 넣으세요' : agent?.input?.placeholder"
         @send="send"
         @stop="stop"
@@ -199,9 +234,15 @@ function togglePanel() {
   font-weight: 600;
   color: var(--accent-ink);
 }
-.top .btn:last-child {
-  margin-left: auto;
+.top .spacer {
+  flex: 1;
+}
+.top .btn {
   color: var(--text-2);
+}
+.top .btn .count {
+  font-size: 11px;
+  color: var(--text-3);
 }
 .top .btn.on {
   background: var(--accent-soft);
@@ -232,6 +273,21 @@ function togglePanel() {
   font-size: 11px;
   color: var(--text-3);
   text-align: center;
+}
+.more {
+  margin: -8px 0 0;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+.more .link {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--accent-ink);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
 }
 .err {
   margin: 0 0 6px;

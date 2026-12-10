@@ -13,6 +13,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -40,7 +41,7 @@ import tools.jackson.databind.ObjectMapper;
  *
  * <ul>
  *   <li>{@code GET /api/agents} — 등록된 Agent 목록 + 각 manifest + 상태</li>
- *   <li>{@code /api/agents/{agentId}/x} → 그 Agent 의 {@code /v1/x} 로 그대로 중계</li>
+ *   <li>{@code /api/agents/{agentId}/x} → 그 Agent 의 {@code /v1/x} 로 그대로 중계 (대화 삭제는 DELETE)</li>
  * </ul>
  * 계약: agent/API.md, agent-ui/web/src/types/agent.ts
  */
@@ -121,6 +122,18 @@ public class AgentApiController {
     @GetMapping("/agents/{agentId}/thread/{threadId}")
     public ResponseEntity<byte[]> thread(@PathVariable String agentId, @PathVariable String threadId, HttpServletRequest req) {
         return relay(agent.call(base(agentId), "GET", "/thread/" + id(threadId), null, RequestIds.of(req)));
+    }
+
+    /** 대화 하나 삭제 (진행 중이면 Agent 가 409) */
+    @DeleteMapping("/agents/{agentId}/thread/{threadId}")
+    public ResponseEntity<byte[]> deleteThread(@PathVariable String agentId, @PathVariable String threadId, HttpServletRequest req) {
+        return relay(agent.call(base(agentId), "DELETE", "/thread/" + id(threadId), null, RequestIds.of(req)));
+    }
+
+    /** 이 Agent 의 대화 이력 전체 삭제 (진행 중인 대화는 남김) */
+    @DeleteMapping("/agents/{agentId}/history")
+    public ResponseEntity<byte[]> clearHistory(@PathVariable String agentId, HttpServletRequest req) {
+        return relay(agent.call(base(agentId), "DELETE", "/history", null, RequestIds.of(req)));
     }
 
     @GetMapping("/agents/{agentId}/report/{analysisId}")

@@ -1,16 +1,13 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
-import { onClickOutside, useTextareaAutosize } from '@vueuse/core'
-import { IconArrowUp, IconPlayerStopFilled, IconFlask } from '@tabler/icons-vue'
-import type { ExampleInput } from '@/types/agent'
+// 입력창. 예시·테스트 질문은 여기 두지 않고 우상단 '테스트 질문' 팝업에서 고른다
+import { computed } from 'vue'
+import { useTextareaAutosize } from '@vueuse/core'
+import { IconArrowUp, IconPlayerStopFilled } from '@tabler/icons-vue'
 
-const props = defineProps<{ running: boolean; examples: ExampleInput[]; placeholder?: string; disabled?: boolean }>()
+const props = defineProps<{ running: boolean; placeholder?: string; disabled?: boolean }>()
 const emit = defineEmits<{ send: [text: string]; stop: [] }>()
 
 const { textarea, input } = useTextareaAutosize({ styleProp: 'minHeight' })
-const menuOpen = ref(false)
-const menuEl = ref<HTMLElement>()
-onClickOutside(menuEl, () => (menuOpen.value = false))
 
 const canSend = computed(() => !props.running && !props.disabled && input.value.trim().length > 0)
 
@@ -20,21 +17,15 @@ function send() {
   input.value = ''
 }
 
+/** 부모가 입력창에 포커스를 줄 때 */
+defineExpose({ focus: () => textarea.value?.focus() })
+
 function onKey(e: KeyboardEvent) {
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
     e.preventDefault()
     send()
   }
 }
-
-async function pick(ex: ExampleInput) {
-  input.value = ex.input
-  menuOpen.value = false
-  await nextTick()
-  textarea.value?.focus()
-}
-
-defineExpose({ pick })
 </script>
 
 <template>
@@ -50,22 +41,6 @@ defineExpose({ pick })
       @keydown="onKey"
     />
     <div class="bar">
-      <div v-if="examples.length" ref="menuEl" class="ex">
-        <button type="button" class="btn ghost" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">
-          <IconFlask :size="16" /> 예시
-        </button>
-        <Transition name="pop">
-          <ul v-if="menuOpen" class="menu" role="menu">
-            <li v-for="ex in examples" :key="ex.id" role="none">
-              <button type="button" role="menuitem" @click="pick(ex)">
-                <span class="sc mono">{{ ex.tag ?? '' }}</span>
-                <span class="lb">{{ ex.label }}</span>
-                <span class="kd">{{ ex.kind?.label ?? '' }}</span>
-              </button>
-            </li>
-          </ul>
-        </Transition>
-      </div>
       <span class="hint">Enter 전송</span>
       <button v-if="running" type="button" class="btn send stop" aria-label="중지" @click="emit('stop')">
         <IconPlayerStopFilled :size="16" />
@@ -109,56 +84,6 @@ textarea::placeholder {
   align-items: center;
   gap: 8px;
 }
-.ex {
-  position: relative;
-}
-.ex > .btn {
-  height: 30px;
-  padding: 0 8px;
-  color: var(--text-2);
-  font-size: 13px;
-}
-.menu {
-  position: absolute;
-  bottom: calc(100% + 6px);
-  left: 0;
-  z-index: 20;
-  width: 340px;
-  margin: 0;
-  padding: 4px;
-  list-style: none;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow);
-}
-.menu button {
-  display: grid;
-  grid-template-columns: 36px 1fr auto;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 7px 8px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: none;
-  text-align: left;
-  cursor: pointer;
-  font-size: 13px;
-}
-.menu button:hover,
-.menu button:focus-visible {
-  background: var(--surface-2);
-}
-.sc {
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--accent-ink);
-}
-.kd {
-  font-size: 11px;
-  color: var(--text-3);
-}
 .hint {
   margin-left: auto;
   font-size: 11.5px;
@@ -180,23 +105,9 @@ textarea::placeholder {
   background: var(--text);
   opacity: 0.85;
 }
-.pop-enter-active,
-.pop-leave-active {
-  transition:
-    opacity 0.12s,
-    transform 0.12s;
-}
-.pop-enter-from,
-.pop-leave-to {
-  opacity: 0;
-  transform: translateY(4px);
-}
 @media (max-width: 520px) {
   .hint {
     display: none;
-  }
-  .menu {
-    width: min(340px, 86vw);
   }
 }
 </style>

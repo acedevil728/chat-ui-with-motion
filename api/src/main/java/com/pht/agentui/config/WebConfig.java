@@ -44,7 +44,7 @@ public class WebConfig implements WebMvcConfigurer {
         if (!ui.corsOrigins().isEmpty()) {
             registry.addMapping("/api/**")
                     .allowedOrigins(ui.corsOrigins().toArray(String[]::new))
-                    .allowedMethods("GET", "POST")
+                    .allowedMethods("GET", "POST", "DELETE")
                     .exposedHeaders("X-Request-Id");
         }
     }

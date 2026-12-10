@@ -119,6 +119,34 @@ export const useAnalysisStore = defineStore('analysis', () => {
     a.feedback = fb
   }
 
+  /** 화면 상태에서 대화 하나를 뺀다 (근거 패널이 그 대화를 보고 있으면 닫음) */
+  function forgetThread(agentId: string, threadId: string) {
+    const tk = threadKey(agentId, threadId)
+    for (const k of threads[tk] ?? []) {
+      if (panel.key === k) {
+        panel.open = false
+        panel.key = undefined
+      }
+      delete analyses[k]
+    }
+    delete threads[tk]
+    if (history[agentId]) history[agentId] = history[agentId].filter((h) => h.thread_id !== threadId)
+  }
+
+  /** 대화 하나 삭제 (Agent 가 기록·실행 기록을 지움). 진행 중이면 Agent 가 거절한다 */
+  async function deleteThread(agentId: string, threadId: string) {
+    await api.deleteThread(agentId, threadId)
+    forgetThread(agentId, threadId)
+  }
+
+  /** 대화 이력 전체 삭제. 진행 중인 대화는 남는다 */
+  async function clearHistory(agentId: string) {
+    await api.clearHistory(agentId)
+    const kept = new Set((await api.history(agentId)).map((h) => h.thread_id))
+    for (const h of [...(history[agentId] ?? [])]) if (!kept.has(h.thread_id)) forgetThread(agentId, h.thread_id)
+    await refreshHistory(agentId)
+  }
+
   function openEvidence(key: string, opts: { step?: string; focus?: string } = {}) {
     panel.open = true
     panel.key = key
@@ -144,6 +172,8 @@ export const useAnalysisStore = defineStore('analysis', () => {
     submit,
     stop,
     sendFeedback,
+    deleteThread,
+    clearHistory,
     openEvidence,
   }
 })
