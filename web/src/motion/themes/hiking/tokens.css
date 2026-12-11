@@ -1,0 +1,9 @@
+/* 등산 테마 전용 색 — 해와 눈 덮인 봉우리 (테마 고유 물체) */
+:root {
+  --hiking-sun: #f59e0b;
+  --hiking-snow: #ffffff;
+}
+:root[data-theme='dark'] {
+  --hiking-sun: #fbbf24;
+  --hiking-snow: #e2e8f0;
+}

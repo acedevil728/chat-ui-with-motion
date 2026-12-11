@@ -1,0 +1,40 @@
+/* 정원 가꾸기 테마 전용 물체 색 (화분·흙·잎·꽃잎·물뿌리개·해). 상태 색은 공용 변수를 쓴다 */
+:root {
+  --gd-pot: #c2673f;
+  --gd-pot-rim: #a9532f;
+  --gd-pot-ink: #fff3ea;
+  --gd-soil: #5c3b22;
+  --gd-bed: #7a5235;
+  --gd-shelf: #b08158;
+  --gd-stem: #3f7d32;
+  --gd-leaf: #4f9a3f;
+  --gd-leaf-sick: #c99a17;
+  --gd-wilt: #93795a;
+  --gd-petal-a: #ec4899;
+  --gd-petal-b: #a855f7;
+  --gd-petal-c: #f97316;
+  --gd-center: #facc15;
+  --gd-water: #38a3d6;
+  --gd-can: #5f87a8;
+  --gd-sun: #f5b316;
+}
+
+:root[data-theme='dark'] {
+  --gd-pot: #b45a35;
+  --gd-pot-rim: #cf7650;
+  --gd-pot-ink: #fde7d9;
+  --gd-soil: #4a311d;
+  --gd-bed: #6b4a2e;
+  --gd-shelf: #8a6446;
+  --gd-stem: #6fae5c;
+  --gd-leaf: #7cc46a;
+  --gd-leaf-sick: #e0b43a;
+  --gd-wilt: #a89175;
+  --gd-petal-a: #f472b6;
+  --gd-petal-b: #c084fc;
+  --gd-petal-c: #fb923c;
+  --gd-center: #fde047;
+  --gd-water: #7cc8ee;
+  --gd-can: #86aed0;
+  --gd-sun: #fbbf24;
+}

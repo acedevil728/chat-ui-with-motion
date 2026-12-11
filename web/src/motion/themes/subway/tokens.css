@@ -1,0 +1,9 @@
+/* 지하철 노선도 테마 전용 색: 환승 노선(2호선 격) · 세 번째 노선. 실제 도시 노선 색과 무관한 임의 색 */
+:root {
+  --subway-line2: #a21caf;
+  --subway-line3: #c2410c;
+}
+:root[data-theme='dark'] {
+  --subway-line2: #e879f9;
+  --subway-line3: #fb923c;
+}

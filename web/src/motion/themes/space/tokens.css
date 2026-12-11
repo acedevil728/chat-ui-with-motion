@@ -1,0 +1,36 @@
+/* 우주 탐사 테마 전용 물체 색 (패널 배경·별·행성·탐사선). 상태 색은 공용 변수를 쓴다 */
+:root {
+  --sp-bg: #1c1840;
+  --sp-edge: #3a3470;
+  --sp-ink: #ece9ff;
+  --sp-dim: #8f89c2;
+  --sp-star: #f4f1ff;
+  --sp-planet-1: #e8915a;
+  --sp-planet-2: #5fb3c9;
+  --sp-planet-3: #c9a85f;
+  --sp-planet-4: #8f7ae0;
+  --sp-planet-5: #6fbf86;
+  --sp-ring: #e6d3a3;
+  --sp-probe: #f1f0f8;
+  --sp-panel: #7fa8e8;
+  --sp-flame: #f59e0b;
+  --sp-flame-core: #fde68a;
+}
+
+:root[data-theme='dark'] {
+  --sp-bg: #0d0b22;
+  --sp-edge: #2b2652;
+  --sp-ink: #e4e0ff;
+  --sp-dim: #7a74ad;
+  --sp-star: #dcd8f5;
+  --sp-planet-1: #d98552;
+  --sp-planet-2: #57a3b8;
+  --sp-planet-3: #b89a57;
+  --sp-planet-4: #8270cc;
+  --sp-planet-5: #64ad79;
+  --sp-ring: #d4c295;
+  --sp-probe: #e6e4f2;
+  --sp-panel: #7397d4;
+  --sp-flame: #e8920a;
+  --sp-flame-core: #fcd97a;
+}
