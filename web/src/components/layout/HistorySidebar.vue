@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { IconPlus, IconSun, IconMoon, IconDeviceDesktop, IconLayoutSidebarLeftCollapse, IconTrash } from '@tabler/icons-vue'
+import { IconPlus, IconSun, IconMoon, IconDeviceDesktop, IconLayoutSidebarLeftCollapse, IconTrash, IconSparkles } from '@tabler/icons-vue'
+import MotionPicker from './MotionPicker.vue'
 import { useAnalysisStore } from '@/stores/analysis'
 import { useTheme } from '@/composables/theme'
 import { fmtRelative } from '@/lib/format'
@@ -16,7 +17,14 @@ const route = useRoute()
 const router = useRouter()
 const theme = useTheme()
 const motion = useMotionTheme()
-const isDev = import.meta.env.DEV
+
+// 모션 테마 선택 패널 (사이드바 오른쪽)
+const pickerOpen = ref(false)
+const pickerBtn = ref<HTMLButtonElement>()
+function closePicker(refocus = true) {
+  pickerOpen.value = false
+  if (refocus) pickerBtn.value?.focus()
+}
 
 const APP_TITLE = APP.title
 const APP_SUBTITLE = APP.subtitle
@@ -180,22 +188,33 @@ const themeLabel = computed(() => ({ auto: '시스템', dark: '다크', light: '
       <button type="button" class="btn ghost" :title="`테마: ${themeLabel}`" @click="theme.cycle()">
         <component :is="themeIcon" :size="16" /> {{ themeLabel }}
       </button>
-      <label class="motion" :title="motion.theme.value.description">
-        <span class="sr-only">모션 테마</span>
-        <select v-model="motion.selected.value" aria-label="모션 테마">
-          <option v-for="m in motion.themes" :key="m.id" :value="m.id">{{ m.label }}</option>
-        </select>
-      </label>
-      <RouterLink v-if="isDev" to="/motion-lab" class="lab-link" title="모션 미리보기">모션</RouterLink>
+      <button
+        ref="pickerBtn"
+        data-motion-toggle
+        type="button"
+        class="btn ghost motion"
+        :class="{ on: pickerOpen }"
+        :title="`모션 테마: ${motion.theme.value.label}`"
+        aria-haspopup="dialog"
+        :aria-expanded="pickerOpen"
+        @click="pickerOpen = !pickerOpen"
+      >
+        <IconSparkles :size="15" /> <span class="mlabel">{{ motion.theme.value.label }}</span>
+      </button>
       <span class="mode chip" :class="api.mode === 'mock' ? 'accent' : 'ok'">
         {{ api.mode === 'mock' ? 'mock' : 'live' }}
       </span>
     </div>
+    <Transition name="picker">
+      <MotionPicker v-if="pickerOpen" @close="closePicker" />
+    </Transition>
   </nav>
 </template>
 
 <style scoped>
 .side {
+  position: relative;
+  z-index: 20;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -440,20 +459,35 @@ h6 {
   font-size: 12.5px;
   color: var(--text-2);
 }
-.lab-link {
-  font-size: 11.5px;
-  color: var(--text-3);
+.motion {
+  min-width: 0;
+  gap: 5px;
 }
-.motion select {
-  height: 28px;
-  max-width: 96px;
-  padding: 0 6px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  color: var(--text-2);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
+.motion.on {
+  background: var(--surface-3);
+  color: var(--text);
+}
+.mlabel {
+  max-width: 84px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.picker-enter-active,
+.picker-leave-active {
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease;
+}
+.picker-enter-from,
+.picker-leave-to {
+  opacity: 0;
+  transform: translateX(-8px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .picker-enter-active,
+  .picker-leave-active {
+    transition: none;
+  }
 }
 </style>
