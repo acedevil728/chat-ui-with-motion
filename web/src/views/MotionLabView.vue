@@ -3,7 +3,7 @@
 // 새 테마를 만들면 여기서 모든 상태·라이트/다크·모션 줄이기를 확인한다.
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { MOTION_THEMES } from '@/motion/registry'
+import { MOTION_CATEGORIES, MOTION_THEMES } from '@/motion/registry'
 import type { MotionTheme, RunState, StepState } from '@/motion/types'
 import { useTheme } from '@/composables/theme'
 import { useMotionTheme } from '@/motion/useMotionTheme'
@@ -14,6 +14,7 @@ const { isDark } = useTheme()
 
 /** 섹션마다 그 테마의 강조색으로 보여 준다 (선택된 테마와 무관하게) */
 const accentVars = (t: MotionTheme) => themeAccent(t, isDark.value)
+const catLabel = (t: MotionTheme) => MOTION_CATEGORIES.find((c) => c.id === t.category)?.label
 
 const planIdx = ref(0)
 const plan = computed(() => PLANS[planIdx.value]!.steps)
@@ -61,7 +62,7 @@ const LOADER_STATES: RunState[] = ['idle', 'running', 'done', 'error']
 
     <section v-for="t in MOTION_THEMES" :key="t.id" class="theme" :class="{ current: selected === t.id }" :style="accentVars(t)">
       <div class="t-head">
-        <h2>{{ t.label }} <code>{{ t.id }}</code></h2>
+        <h2>{{ t.label }} <code>{{ t.id }}</code> <small>{{ catLabel(t) }}</small></h2>
         <p>{{ t.description }}</p>
         <button type="button" class="btn" :disabled="selected === t.id" @click="selected = t.id">
           {{ selected === t.id ? '사용 중' : '이 테마 사용' }}
@@ -171,6 +172,11 @@ header p {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 14px;
+}
+.t-head h2 small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-3);
 }
 .t-head h2 {
   margin: 0;

@@ -10,6 +10,7 @@ export default defineMotionTheme({
   label: 'Fab 물류',
   description: '천장 레일을 달리는 OHT, 장비 스테이션 사이를 오가는 FOUP',
   progressCaption: 'OHT 가 진행 중인 단계의 장비로 FOUP 을 나름',
+  category: 'semi',
   order: 10,
   accent: {
     light: { accent: '#1d4ed8', accentSoft: '#e0e9ff', accentInk: '#1e3a8a' },

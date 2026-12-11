@@ -27,6 +27,7 @@ const warn = (ok, msg) => ok || console.log(`⚠ ${msg}`)
 const index = readFileSync(join(dir, 'index.ts'), 'utf8')
 check(new RegExp(`id:\\s*'${id}'`).test(index), `index.ts id = '${id}' (폴더 이름과 같게)`)
 for (const k of ['label', 'description', 'progressCaption']) check(new RegExp(`${k}:\\s*'[^']+'`).test(index), `index.ts ${k} 있음`)
+check(/category:\s*'(semi|ai|infra|life)'/.test(index), `index.ts category 있음`, "semi 반도체 · ai AI · infra 인프라 · life 생활 중 하나")
 const comps = index.match(/components:\s*\{([^}]*)\}/)?.[1] ?? ''
 for (const slot of ['Loader', 'ProgressMap', 'Avatar', 'Hero']) check(new RegExp(`\\b${slot}\\b`).test(comps), `슬롯 ${slot} 연결`)
 // 슬롯 파일 (index.ts 가 슬롯에 연결한 컴포넌트) — 나머지 .vue 는 테마 안의 도우미 컴포넌트

@@ -1,15 +1,16 @@
 // 새 모션 테마 뼈대 만들기 — 규칙(접근성·모션 줄이기·SVG id·단계 수 무관)을 이미 지키는 슬롯 4개를 만든다.
 // 만든 뒤에는 각 파일의 "여기를 바꾼다" 부분(그림·키프레임)만 고치면 된다. 다른 테마를 읽을 필요 없음.
 //
-//   npm run new-theme -- <id> "<메뉴 이름>" ["<한 줄 설명>"]
-//   예: npm run new-theme -- space "우주" "로켓 발사 로더, 궤도를 도는 진행 맵"
+//   npm run new-theme -- <id> "<메뉴 이름>" ["<한 줄 설명>"] [분류: semi|ai|infra|life]
+//   예: npm run new-theme -- space "우주" "로켓 발사 로더, 궤도를 도는 진행 맵" life
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const [id, label, description = `${label ?? id} 테마`] = process.argv.slice(2)
-if (!id || !/^[a-z][a-z0-9-]{1,30}$/.test(id) || !label) {
-  console.error('사용: npm run new-theme -- <id: 영문 소문자> "<메뉴 이름>" ["<한 줄 설명>"]')
+const CATEGORIES = ['semi', 'ai', 'infra', 'life']
+const [id, label, description = `${label ?? id} 테마`, category = 'life'] = process.argv.slice(2)
+if (!id || !/^[a-z][a-z0-9-]{1,30}$/.test(id) || !label || !CATEGORIES.includes(category)) {
+  console.error('사용: npm run new-theme -- <id: 영문 소문자> "<메뉴 이름>" ["<한 줄 설명>"] [분류: semi 반도체 | ai AI | infra 인프라 | life 생활 (기본)]')
   process.exit(1)
 }
 const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'motion', 'themes', id)
@@ -32,6 +33,8 @@ export default defineMotionTheme({
   label: '${label}',
   description: '${description}',
   progressCaption: '점 하나 = 단계 하나, 채워진 막대 = 진행률',
+  // 선택 패널의 분류: semi 반도체 · ai AI · infra 인프라 · life 생활
+  category: '${category}',
   order: 50,
   // 선택: 강조색 (생략하면 기본 앰버). accent 는 흰 배경 위 글자 대비 4.5:1 이상
   // accent: {

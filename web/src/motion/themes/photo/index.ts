@@ -10,6 +10,7 @@ export default defineMotionTheme({
   label: 'Photo 공정',
   description: 'PR 이 퍼지는 Spin coating, 회로 패턴이 드러나는 노광 진행 맵',
   progressCaption: '노광 진행 = 단계 진행률',
+  category: 'semi',
   order: 1,
   components: { Loader: SpinCoater, ProgressMap: ShotMap, Avatar: PhotoAvatar, Hero: PhotoHero },
 })

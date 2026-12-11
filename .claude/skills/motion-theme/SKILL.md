@@ -20,9 +20,10 @@ description: Agent UI(agent-ui/web)에 모션 테마(진행 애니메이션 묶�
 
 ```powershell
 cd agent-ui\web
-npm run new-theme -- <id> "<메뉴 이름>" "<한 줄 설명>"
+npm run new-theme -- <id> "<메뉴 이름>" "<한 줄 설명>" <분류>
 ```
 
+분류는 선택 패널의 1차 묶음: `semi` 반도체 · `ai` AI · `infra` 인프라(클라우드·개발 도구 포함) · `life` 생활(기본).
 규칙을 이미 지키는 뼈대 5개가 생긴다. 각 파일의 **"여기를 바꾼다"** 부분(그림·`@keyframes`·문구)만 고친다.
 
 | 슬롯 파일 | 자리 · 크기 | props (이미 연결됨) |
@@ -32,7 +33,7 @@ npm run new-theme -- <id> "<메뉴 이름>" "<한 줄 설명>"
 | `Avatar.vue` | 채팅 프로필 · 32px | `running` |
 | `Hero.vue` | 첫 화면 · 높이 112px, 폭 자유 | `size` |
 
-- 단계 수는 Agent 마다 3~10개로 다르다 → 개수에 기대지 말 것. 단계 `status`: pending·running·ok·warn·fail·skipped, `kind`: lookup·code·log·db·server·search·test·llm·delegate·report·generic
+- 단계 수는 Agent 마다 3~10개로 다르다 → 개수에 기대지 말 것. `agent` 는 문자열이 아니라 `{ id, name }` 객체 → 이름은 `agent?.name`, `title`·`kind` 는 없을 수 있다. 단계 `status`: pending·running·ok·warn·fail·skipped, `kind`: lookup·code·log·db·server·search·test·llm·delegate·report·generic
 - 색은 CSS 변수만: `--accent --accent-soft --accent-ink --surface --surface-2 --surface-3 --border --border-strong --text --text-2 --text-3 --ok --warn --fail --info` (고정색은 테마 고유 물체에만). 강조색을 바꾸려면 `index.ts` 의 `accent` 주석을 푼다 (light·dark 둘 다, 흰 배경 대비 4.5:1)
 - 움직임은 `transform`·`opacity`·`stroke-dashoffset` 만, 동시에 40개 이하. 상태(done·error·ok·warn·fail)는 정지 화면에서도 색·모양으로 구분
 - 화면 문구는 한국어. 다른 파일(ProgressCard, registry 등)은 고치지 않는다

@@ -1,7 +1,16 @@
 // 모션 테마 자동 등록: src/motion/themes/<id>/index.ts 의 default export 를 모두 읽는다.
 // 새 테마는 폴더 하나를 추가하는 것으로 끝난다 (이 파일은 고치지 않는다).
 import { APP } from '@/config'
-import type { MotionTheme } from './types'
+import type { MotionCategory, MotionTheme } from './types'
+
+/** 선택 패널의 1차 분류 (이 순서로 보인다) */
+export const MOTION_CATEGORIES: { id: MotionCategory; label: string }[] = [
+  { id: 'semi', label: '반도체' },
+  { id: 'ai', label: 'AI' },
+  { id: 'infra', label: '인프라' },
+  { id: 'life', label: '생활' },
+]
+const catRank = (t: MotionTheme) => MOTION_CATEGORIES.findIndex((c) => c.id === t.category)
 
 const modules = import.meta.glob<{ default: MotionTheme }>('./themes/*/index.ts', { eager: true })
 
@@ -13,7 +22,7 @@ export const MOTION_THEMES: MotionTheme[] = Object.entries(modules)
     }
     return m.default
   })
-  .sort((a, b) => (a.order ?? 100) - (b.order ?? 100) || a.label.localeCompare(b.label))
+  .sort((a, b) => catRank(a) - catRank(b) || (a.order ?? 100) - (b.order ?? 100) || a.label.localeCompare(b.label))
 
 /** 기본 테마는 설정 파일의 motion.defaultTheme */
 export const DEFAULT_THEME_ID = APP.defaultTheme

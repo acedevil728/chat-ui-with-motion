@@ -10,6 +10,7 @@ export default defineMotionTheme({
   label: '카페',
   description: '핸드드립으로 커피를 내리는 로더, 원두 → 추출 버튼 → 에스프레소 → 스팀 우유 순서로 라떼를 만드는 진행 맵',
   progressCaption: '라떼 완성도 = 단계 진행률 (원두 → 버튼 → 추출 → 우유)',
+  category: 'life',
   order: 3,
   accent: {
     light: { accent: '#8b5a2b', accentSoft: '#f5ebdd', accentInk: '#5a3a1a' },

@@ -1,10 +1,12 @@
 <script setup lang="ts">
-// 모션 테마 선택 패널: 사이드바 오른쪽에 뜬다. 이름 목록 → 누르면 슬롯 4개 미리보기 → "선택" 으로 적용.
-// 좁은 화면(사이드바가 서랍일 때)에서는 사이드바 위를 덮고, 목록과 미리보기를 한 화면씩 보여 준다.
+// 모션 테마 선택 패널: 사이드바 오른쪽에 뜬다. 분류 → 이름 목록 → 누르면 슬롯 4개 미리보기 → "선택" 으로 적용.
+// 좁은 화면(사이드바가 서랍일 때)에서는 사이드바 위를 덮고, 분류·목록과 미리보기를 한 화면씩 보여 준다.
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { onClickOutside, onKeyStroke } from '@vueuse/core'
 import { IconCheck, IconChevronLeft, IconX } from '@tabler/icons-vue'
 import { useMotionTheme } from '@/motion/useMotionTheme'
+import { MOTION_CATEGORIES } from '@/motion/registry'
+import type { MotionCategory } from '@/motion/types'
 import { DEMO_PLANS, accentVars, useDemoRun } from '@/motion/demo'
 import { useTheme } from '@/composables/theme'
 import { useLayout } from '@/composables/layout'
@@ -16,6 +18,16 @@ const { isDark } = useTheme()
 const { narrow } = useLayout()
 const isDev = import.meta.env.DEV
 
+// 1차 분류: 테마가 하나도 없는 분류는 숨긴다. 처음에는 지금 쓰는 테마의 분류가 열린다
+const categories = computed(() =>
+  MOTION_CATEGORIES.map((c) => ({ ...c, count: motion.themes.filter((t) => t.category === c.id).length })).filter(
+    (c) => c.count > 0,
+  ),
+)
+const catId = ref<MotionCategory>(motion.theme.value.category)
+const catLabel = computed(() => MOTION_CATEGORIES.find((c) => c.id === catId.value)?.label ?? '')
+const inCat = computed(() => motion.themes.filter((t) => t.category === catId.value))
+
 const previewId = ref<string>()
 const preview = computed(() => motion.themes.find((t) => t.id === previewId.value))
 const listEl = ref<HTMLElement>()
@@ -26,6 +38,10 @@ onClickOutside(root, () => emit('close', false), { ignore: ['[data-motion-toggle
 const plan = computed(() => DEMO_PLANS.find((p) => p.steps.some((s) => s.kind === 'delegate'))!.steps)
 const { live, restart } = useDemoRun(plan, 1400)
 
+function pickCat(id: MotionCategory) {
+  catId.value = id
+  if (preview.value && preview.value.category !== id) previewId.value = undefined
+}
 function open(id: string) {
   previewId.value = id
   restart()
@@ -44,27 +60,38 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section ref="root" class="picker" :class="{ wide: !!preview, narrow }" role="dialog" aria-label="모션 테마 선택">
-    <div v-show="!(narrow && preview)" class="list">
+  <section ref="root" class="picker" :class="{ narrow }" role="dialog" aria-label="모션 테마 선택">
+    <div v-show="!(narrow && preview)" class="browse">
       <header>
         <h2>모션 테마</h2>
         <button type="button" class="btn ghost icon" aria-label="닫기" @click="emit('close')"><IconX :size="16" /></button>
       </header>
-      <ul ref="listEl" class="scroll-thin">
-        <li v-for="t in motion.themes" :key="t.id">
-          <button
-            type="button"
-            :class="{ on: previewId === t.id, cur: motion.selected.value === t.id }"
-            :aria-pressed="previewId === t.id"
-            :style="accentVars(t, isDark)"
-            @click="open(t.id)"
-          >
-            <span class="sw" aria-hidden="true" />
-            <span class="nm">{{ t.label }}</span>
-            <IconCheck v-if="motion.selected.value === t.id" :size="14" class="usein" aria-label="사용 중" />
-          </button>
-        </li>
-      </ul>
+      <div class="cols">
+        <ul class="cats" aria-label="분류">
+          <li v-for="c in categories" :key="c.id">
+            <button type="button" :class="{ on: catId === c.id }" :aria-pressed="catId === c.id" @click="pickCat(c.id)">
+              <span class="nm">{{ c.label }}</span>
+              <span class="cnt">{{ c.count }}</span>
+              <span v-if="motion.theme.value.category === c.id" class="here" title="사용 중인 테마가 있는 분류" />
+            </button>
+          </li>
+        </ul>
+        <ul ref="listEl" class="names scroll-thin" :aria-label="`${catLabel} 테마`">
+          <li v-for="t in inCat" :key="t.id">
+            <button
+              type="button"
+              :class="{ on: previewId === t.id, cur: motion.selected.value === t.id }"
+              :aria-pressed="previewId === t.id"
+              :style="accentVars(t, isDark)"
+              @click="open(t.id)"
+            >
+              <span class="sw" aria-hidden="true" />
+              <span class="nm">{{ t.label }}</span>
+              <IconCheck v-if="motion.selected.value === t.id" :size="14" class="usein" aria-label="사용 중" />
+            </button>
+          </li>
+        </ul>
+      </div>
       <RouterLink v-if="isDev" to="/motion-lab" class="lab" @click="emit('close', false)">모든 상태 미리보기 (개발용)</RouterLink>
     </div>
 
@@ -142,10 +169,14 @@ onMounted(async () => {
   border-radius: 0;
   border: 0;
 }
-.picker.narrow .list,
+.picker.narrow .browse,
 .picker.narrow .detail {
   width: 100%;
   border: 0;
+}
+.picker.narrow .names {
+  flex: 1;
+  width: auto;
 }
 header {
   display: flex;
@@ -160,19 +191,31 @@ h3 {
   font-size: 13px;
   font-weight: 600;
 }
-.list {
+.browse {
   display: flex;
   flex-direction: column;
-  width: 188px;
+  min-height: 0;
+}
+.cols {
+  flex: 1;
+  display: flex;
   min-height: 0;
 }
 ul {
-  flex: 1;
   min-height: 0;
   overflow-y: auto;
   margin: 0;
-  padding: 2px 6px 8px;
   list-style: none;
+}
+.cats {
+  width: 92px;
+  flex: none;
+  padding: 2px 6px 8px;
+  border-right: 1px solid var(--border);
+}
+.names {
+  width: 176px;
+  padding: 2px 6px 8px;
 }
 li button {
   display: flex;
@@ -196,6 +239,22 @@ li button.on {
   background: var(--surface-3);
   box-shadow: inset 2px 0 0 var(--accent);
   font-weight: 600;
+}
+.cats button {
+  gap: 4px;
+  padding: 7px 6px 7px 8px;
+}
+.cnt {
+  font-size: 11px;
+  color: var(--text-3);
+  font-weight: 400;
+}
+.here {
+  width: 5px;
+  height: 5px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--ok);
 }
 .sw {
   width: 10px;

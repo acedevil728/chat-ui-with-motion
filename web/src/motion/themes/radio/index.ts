@@ -10,6 +10,7 @@ export default defineMotionTheme({
   label: '무전 교신',
   description: '안테나에서 퍼지는 전파, 중계탑을 따라 이어지는 교신',
   progressCaption: '신호가 중계탑을 차례로 건너감 (접시 = 다른 Agent 기지국)',
+  category: 'life',
   order: 12,
   // 강조색: 무전기 주황. accent 는 흰 배경 위 글자 대비 4.5:1 이상
   accent: {

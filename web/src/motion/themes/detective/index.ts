@@ -10,6 +10,7 @@ export default defineMotionTheme({
   label: '원인 추적',
   description: '로그를 훑는 돋보기, 단서 카드를 실로 잇는 수사 보드',
   progressCaption: '단서 카드를 실로 이어 원인에 다가감 (빨간 핀 = 원인 근거)',
+  category: 'life',
   order: 11,
   // 선택: 강조색 (생략하면 기본 앰버). accent 는 흰 배경 위 글자 대비 4.5:1 이상
   accent: {

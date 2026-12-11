@@ -10,6 +10,7 @@ export default defineMotionTheme({
   label: 'P&R 레이아웃',
   description: '클럭 파형, 표준 셀 사이를 이어 가는 배선',
   progressCaption: '단계 = 표준 셀, 끝난 셀까지 배선이 이어짐 (✕ = DRC 위반)',
+  category: 'semi',
   order: 14,
   accent: {
     light: { accent: '#a21caf', accentSoft: '#fae8ff', accentInk: '#701a75' },

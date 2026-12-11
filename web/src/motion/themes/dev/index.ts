@@ -10,6 +10,7 @@ export default defineMotionTheme({
   label: '개발자',
   description: '터미널 실행, Agent↔단계 대상 사이 데이터 전송, 단계 종류별 작업 모션(DB 조회·로그·테스트·위임 등)',
   progressCaption: '진행 중인 단계로 요청·응답 패킷이 오감',
+  category: 'infra',
   order: 2,
   accent: {
     light: { accent: '#0f766e', accentSoft: '#e3f3f0', accentInk: '#115e59' },
