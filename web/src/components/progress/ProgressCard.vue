@@ -3,8 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { IconChevronDown } from '@tabler/icons-vue'
 import type { AnalysisView } from '@/stores/reduce'
 import { completedSteps, progressOf, topSteps } from '@/stores/reduce'
-import { useMotionTheme } from '@/motion/useMotionTheme'
-import type { RunState, StepState } from '@/motion/types'
+import { MotionLoader, MotionProgressMap, toRunState, toStepState, useMotionTheme } from '@/motion'
 import StepList from './StepList.vue'
 
 const props = defineProps<{ analysis: AnalysisView }>()
@@ -14,18 +13,7 @@ const done = computed(() => completedSteps(props.analysis))
 const total = computed(() => topSteps(props.analysis).length)
 const progress = computed(() => progressOf(props.analysis))
 const running = computed(() => props.analysis.status === 'running')
-const runState = computed<RunState>(() => {
-  switch (props.analysis.status) {
-    case 'running':
-      return 'running'
-    case 'done':
-      return 'done'
-    case 'input_required':
-      return 'idle'
-    default:
-      return 'error'
-  }
-})
+const runState = computed(() => toRunState(props.analysis.status))
 const { theme } = useMotionTheme()
 
 /** 진행 중인 step (하위 step 이 진행 중이면 그것) */
@@ -34,9 +22,7 @@ const currentStep = computed(() => {
   return r.find((x) => x.parent) ?? r[0]
 })
 /** 모션 테마에는 최상위 step 만 (하위 step 은 부모의 진행으로 표시) */
-const motionSteps = computed<StepState[]>(() =>
-  topSteps(props.analysis).map((s) => ({ key: s.key, status: s.status, title: s.title, short: s.short, kind: s.kind, agent: s.agent })),
-)
+const motionSteps = computed(() => topSteps(props.analysis).map((s) => toStepState(s, s.status)))
 const activeStep = computed(() => {
   const c = currentStep.value
   return c?.parent ?? c?.key
@@ -76,7 +62,7 @@ const headline = computed(() => {
 <template>
   <section class="card" :class="analysis.status">
     <button type="button" class="top" :aria-expanded="expanded" @click="expanded = !expanded">
-      <component :is="theme.components.Loader" :state="runState" :size="34" />
+      <MotionLoader :state="runState" :size="34" />
       <div class="meta">
         <strong aria-live="polite">{{ headline }}</strong>
         <span class="sub">
@@ -88,8 +74,7 @@ const headline = computed(() => {
     </button>
     <div v-show="expanded" class="detail">
       <div class="visual">
-        <component
-          :is="theme.components.ProgressMap"
+        <MotionProgressMap
           :progress="progress"
           :state="runState"
           :steps="motionSteps"

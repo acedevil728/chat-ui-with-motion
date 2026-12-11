@@ -1,0 +1,18 @@
+/* Photo 테마 전용 색 (웨이퍼·다이). 테마 폴더 안에 두어 base.css 를 건드리지 않는다 */
+:root {
+  --wafer: #d9d6ce;
+  --wafer-edge: #b9b4a8;
+  --die-bg: #faeeda;
+  --die-trace: #ba7517;
+  --die-core: #fac775;
+  --die-via: #854f0b;
+}
+
+:root[data-theme='dark'] {
+  --wafer: #3a3732;
+  --wafer-edge: #57524a;
+  --die-bg: #3b2c14;
+  --die-trace: #ef9f27;
+  --die-core: #ba7517;
+  --die-via: #fac775;
+}

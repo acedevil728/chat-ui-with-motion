@@ -23,7 +23,7 @@
 
 ## 구현 세부 (뼈대 밖의 것이 필요할 때)
 
-- SMIL(`<animateMotion>`)은 CSS 로 꺼지지 않는다 → `import { useReducedMotion } from '@/composables/reducedMotion'` 로 렌더링을 막는다. CSS 애니메이션은 전역 규칙이 멈추지만, 멈춘 화면이 의미 있도록 `@media (prefers-reduced-motion: reduce)` 로 정지 상태를 정한다
+- SMIL(`<animateMotion>`)은 CSS 로 꺼지지 않는다 → `import { useReducedMotion } from '../../shared/reducedMotion'` 로 렌더링을 막는다. CSS 애니메이션은 전역 규칙이 멈추지만, 멈춘 화면이 의미 있도록 `@media (prefers-reduced-motion: reduce)` 로 정지 상태를 정한다
 - `<defs>` 안의 id 는 `useId()` 로 (`:id="uid + '-x'"`, 참조는 `'url(#' + uid + '-x)'`)
 - 단계별 작업 모션이 필요하면 `ProgressMap` 에서 `activeStep` 과 `step.kind` 로 해당 요소만 움직인다. 위임(`delegate`) 단계의 하위 단계는 넘어오지 않는다 (부모 진행으로 표현)
 - 좁은 자리 라벨은 `step.short`(4자 내외), 없으면 `title` 앞부분

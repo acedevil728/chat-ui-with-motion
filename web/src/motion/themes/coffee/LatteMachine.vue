@@ -4,8 +4,8 @@
 // 유리잔의 에스프레소·우유·거품 층이 진행률만큼 차오른다. 패널 화면은 머신이 하는 일 + 진행 막대, 패널 LED 는 단계별 상태.
 // 질감은 그라디언트·하이라이트로 낸다 (SVG + CSS 만, 3D 렌더링 없음).
 import { computed, useId } from 'vue'
-import type { StepStatus } from '@/types/agent'
-import { useReducedMotion } from '@/composables/reducedMotion'
+import type { StepStatus } from '../../types'
+import { useReducedMotion } from '../../shared/reducedMotion'
 import type { ProgressMapProps } from '../../types'
 
 const props = withDefaults(defineProps<ProgressMapProps>(), { size: 140 })

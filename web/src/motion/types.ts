@@ -4,6 +4,9 @@
 import type { Component } from 'vue'
 import type { AgentRef, StepKind, StepStatus } from '@/types/agent'
 
+/** 테마는 이 파일만 import 한다 — 앱 타입 중 슬롯에 필요한 것은 여기서 다시 내보낸다 */
+export type { AgentRef, StepKind, StepStatus }
+
 /** 분석 전체 상태 */
 export type RunState = 'idle' | 'running' | 'done' | 'error'
 

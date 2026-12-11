@@ -5,8 +5,8 @@
 // - 끝난 step: 연결선·테두리가 상태 색(완료/주의/문제)으로 고정
 // - 위임 step(kind=delegate, A2A): 겹친 상자로 그리고 다른 Agent 로 패킷이 나간다
 import { computed } from 'vue'
-import type { StepKind, StepStatus } from '@/types/agent'
-import { useReducedMotion } from '@/composables/reducedMotion'
+import type { StepKind, StepStatus } from '../../types'
+import { useReducedMotion } from '../../shared/reducedMotion'
 import type { ProgressMapProps } from '../../types'
 
 const props = withDefaults(defineProps<ProgressMapProps>(), { size: 140 })

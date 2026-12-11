@@ -5,6 +5,7 @@ import { computed, ref, watch } from 'vue'
 import { IconX, IconSearch, IconPlayerPlay, IconCopy, IconCheck } from '@tabler/icons-vue'
 import type { ExampleInput } from '@/types/agent'
 import { TONE_CHIP } from '@/lib/format'
+import { useCopy } from '@/composables/copy'
 
 const props = defineProps<{ examples: ExampleInput[]; agentName?: string; disabled?: boolean }>()
 const open = defineModel<boolean>('open', { default: false })
@@ -13,7 +14,7 @@ const emit = defineEmits<{ pick: [ex: ExampleInput] }>()
 const dlg = ref<HTMLDialogElement>()
 const q = ref('')
 const kind = ref<string>()
-const copied = ref<string>()
+const { copied, copy } = useCopy()
 
 watch(open, (v) => {
   if (v && !dlg.value?.open) dlg.value?.showModal()
@@ -43,16 +44,6 @@ const shown = computed(() => {
 function pick(ex: ExampleInput) {
   emit('pick', ex)
   open.value = false
-}
-
-async function copy(ex: ExampleInput) {
-  try {
-    await navigator.clipboard.writeText(ex.input)
-    copied.value = ex.id
-    setTimeout(() => (copied.value = undefined), 1200)
-  } catch {
-    /* 클립보드 권한이 없으면 무시 */
-  }
 }
 </script>
 
@@ -97,7 +88,7 @@ async function copy(ex: ExampleInput) {
           </div>
           <pre class="input mono" :title="ex.input">{{ ex.input }}</pre>
           <div class="acts">
-            <button type="button" class="btn ghost" @click="copy(ex)">
+            <button type="button" class="btn ghost" @click="copy(ex.input, ex.id)">
               <component :is="copied === ex.id ? IconCheck : IconCopy" :size="14" /> {{ copied === ex.id ? '복사됨' : '복사' }}
             </button>
             <button type="button" class="btn primary" :disabled="disabled" @click="pick(ex)">

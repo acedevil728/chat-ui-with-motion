@@ -1,7 +1,8 @@
-// 모션 미리보기용 예시 진행 (/motion-lab, 사이드바의 모션 선택 패널이 같이 쓴다)
+// 모션 미리보기용 예시 진행 (/motion-lab 과 모션 선택 패널이 같이 쓴다)
 import { computed, onBeforeUnmount, ref, type Ref } from 'vue'
-import type { StepDef, StepStatus } from '@/types/agent'
-import type { MotionTheme, RunState, StepState } from './types'
+import type { StepDef } from '@/types/agent'
+import { toStepState } from './adapt'
+import type { RunState, StepStatus } from './types'
 
 /** step 수·종류가 다른 예시 계획 (Agent 마다 다르다는 것을 확인) */
 export const DEMO_PLANS: { name: string; steps: StepDef[] }[] = [
@@ -52,15 +53,10 @@ export const DEMO_PLANS: { name: string; steps: StepDef[] }[] = [
   },
 ]
 
-const OUTCOME: StepStatus[] = ['ok', 'ok', 'warn', 'ok', 'skipped', 'ok', 'ok', 'ok', 'ok', 'ok']
+/** 모션 선택 패널 미리보기: 다른 Agent 위임(A2A)이 들어간 예시 */
+export const A2A_DEMO_PLAN = DEMO_PLANS.find((p) => p.steps.some((s) => s.kind === 'delegate'))!.steps
 
-export const asStepState = (d: StepDef, status: StepStatus): StepState => ({
-  key: d.key,
-  status,
-  title: d.title,
-  short: d.short,
-  kind: d.kind,
-})
+const OUTCOME: StepStatus[] = ['ok', 'ok', 'warn', 'ok', 'skipped', 'ok', 'ok', 'ok', 'ok', 'ok']
 
 /** 자동 재생: 단계를 차례로 진행 → 완료 → 다시 처음. 컴포넌트가 사라지면 멈춘다 */
 export function useDemoRun(plan: Ref<StepDef[]>, intervalMs = 1600) {
@@ -72,21 +68,9 @@ export function useDemoRun(plan: Ref<StepDef[]>, intervalMs = 1600) {
   const live = computed(() => {
     const n = plan.value.length
     const k = Math.min(tick.value, n)
-    const steps = plan.value.map((d, i) => asStepState(d, i < k ? OUTCOME[i]! : i === k ? 'running' : 'pending'))
+    const steps = plan.value.map((d, i) => toStepState(d, i < k ? OUTCOME[i]! : i === k ? 'running' : 'pending'))
     const state: RunState = k >= n ? 'done' : 'running'
     return { steps, state, progress: k / n, active: k < n ? plan.value[k]!.key : undefined }
   })
   return { live, restart }
-}
-
-/** 강조색이 없는 테마의 기본값 (styles/base.css 의 앰버와 같게) */
-const DEFAULT_ACCENT = {
-  light: { accent: '#ba7517', accentSoft: '#fbf1df', accentInk: '#6b3f08' },
-  dark: { accent: '#ef9f27', accentSoft: '#2b2316', accentInk: '#fac775' },
-}
-
-/** 테마 강조색을 CSS 변수로 (선택된 테마와 무관하게 그 테마 색으로 미리 보기) */
-export function accentVars(t: MotionTheme, dark: boolean): Record<string, string> {
-  const c = (t.accent ?? DEFAULT_ACCENT)[dark ? 'dark' : 'light']
-  return { '--accent': c.accent, '--accent-soft': c.accentSoft, '--accent-ink': c.accentInk }
 }

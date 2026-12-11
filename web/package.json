@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vue-tsc -b && vite build && node scripts/check-licenses.mjs --notices",
+    "build": "vue-tsc -b && node scripts/check-boundaries.mjs && vite build && node scripts/check-licenses.mjs --notices",
+    "check-boundaries": "node scripts/check-boundaries.mjs",
     "preview": "vite preview",
     "typecheck": "vue-tsc -b",
     "license:check": "node scripts/check-licenses.mjs",

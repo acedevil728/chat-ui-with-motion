@@ -1,5 +1,6 @@
 // Photo 공정 테마 (기본): Spin coating 로더 + 회로 패턴 노광 진행 맵. 강조색은 Photo 베이 황색광(앰버, 기본값)
 import { defineMotionTheme } from '../../types'
+import './tokens.css'
 import SpinCoater from './SpinCoater.vue'
 import ShotMap from './ShotMap.vue'
 import PhotoAvatar from './PhotoAvatar.vue'

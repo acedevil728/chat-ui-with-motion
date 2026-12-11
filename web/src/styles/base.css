@@ -38,14 +38,6 @@
   --chart-grid: #ebe8e0;
   --chart-ref: #8b8578;
 
-  /* 웨이퍼 모션 */
-  --wafer: #d9d6ce;
-  --wafer-edge: #b9b4a8;
-  --die-bg: #faeeda;
-  --die-trace: #ba7517;
-  --die-core: #fac775;
-  --die-via: #854f0b;
-
   --radius: 10px;
   --radius-sm: 6px;
   --shadow: 0 1px 2px rgb(40 30 10 / 6%), 0 4px 16px rgb(40 30 10 / 5%);
@@ -80,13 +72,6 @@
   --series-2: #e76624;
   --chart-grid: #2a2825;
   --chart-ref: #8f897d;
-
-  --wafer: #3a3732;
-  --wafer-edge: #57524a;
-  --die-bg: #3b2c14;
-  --die-trace: #ef9f27;
-  --die-core: #ba7517;
-  --die-via: #fac775;
 
   --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 6px 20px rgb(0 0 0 / 25%);
 }

@@ -5,6 +5,7 @@ import { IconThumbDown, IconThumbUp, IconAdjustments } from '@tabler/icons-vue'
 import type { AnalysisView } from '@/stores/reduce'
 import type { Feedback } from '@/types/agent'
 import { useAnalysisStore } from '@/stores/analysis'
+import { errorMessage } from '@/lib/errors'
 
 const props = defineProps<{ analysis: AnalysisView }>()
 const store = useAnalysisStore()
@@ -40,7 +41,7 @@ async function save() {
       correction: cause.value.trim() || undefined,
     })
   } catch (e) {
-    err.value = (e as Error).message
+    err.value = errorMessage(e)
   } finally {
     saving.value = false
   }

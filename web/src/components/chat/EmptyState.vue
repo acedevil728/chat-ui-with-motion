@@ -2,16 +2,15 @@
 // 새 대화 첫 화면: 선택한 Agent 의 소개(manifest), 실행할 단계, 위임 대상(A2A), 예시 입력
 import type { AgentInfo, ExampleInput } from '@/types/agent'
 import { TONE_CHIP } from '@/lib/format'
-import { useMotionTheme } from '@/motion/useMotionTheme'
+import { MotionHero } from '@/motion'
 
 defineProps<{ agent: AgentInfo; examples: ExampleInput[]; mode: 'mock' | 'live' }>()
 const emit = defineEmits<{ pick: [ex: ExampleInput] }>()
-const { theme } = useMotionTheme()
 </script>
 
 <template>
   <div class="empty">
-    <component :is="theme.components.Hero" :size="112" />
+    <MotionHero :size="112" />
     <h1>{{ agent.name }}</h1>
     <p v-if="agent.description" class="lead">{{ agent.description }}</p>
     <p v-if="agent.status !== 'UP'" class="mode">

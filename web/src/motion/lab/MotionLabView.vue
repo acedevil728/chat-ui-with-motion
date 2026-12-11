@@ -3,18 +3,20 @@
 // 새 테마를 만들면 여기서 모든 상태·라이트/다크·모션 줄이기를 확인한다.
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { MOTION_CATEGORIES, MOTION_THEMES } from '@/motion/registry'
-import type { MotionTheme, RunState, StepState } from '@/motion/types'
 import { useTheme } from '@/composables/theme'
-import { useMotionTheme } from '@/motion/useMotionTheme'
-import { DEMO_PLANS as PLANS, accentVars as themeAccent, asStepState as asState, useDemoRun } from '@/motion/demo'
+import { accentVars } from '../accent'
+import { DEMO_PLANS as PLANS, useDemoRun } from '../demo'
+import { toStepState as asState } from '../adapt'
+import { MOTION_THEMES, categoryLabel } from '../registry'
+import type { RunState, StepState } from '../types'
+import { useMotionTheme } from '../useMotionTheme'
+import MotionLoader from '../slots/MotionLoader.vue'
+import MotionProgressMap from '../slots/MotionProgressMap.vue'
+import MotionAvatar from '../slots/MotionAvatar.vue'
+import MotionHero from '../slots/MotionHero.vue'
 
 const { selected } = useMotionTheme()
 const { isDark } = useTheme()
-
-/** 섹션마다 그 테마의 강조색으로 보여 준다 (선택된 테마와 무관하게) */
-const accentVars = (t: MotionTheme) => themeAccent(t, isDark.value)
-const catLabel = (t: MotionTheme) => MOTION_CATEGORIES.find((c) => c.id === t.category)?.label
 
 const planIdx = ref(0)
 const plan = computed(() => PLANS[planIdx.value]!.steps)
@@ -48,7 +50,7 @@ const LOADER_STATES: RunState[] = ['idle', 'running', 'done', 'error']
     <header>
       <h1>모션 미리보기</h1>
       <p>
-        등록된 테마 {{ MOTION_THEMES.length }}개. 새 테마는 <code>src/motion/themes/&lt;id&gt;/index.ts</code> 를 추가하면 자동으로 나타난다.
+        등록된 테마 {{ MOTION_THEMES.length }}개. 새 테마는 <code>npm run new-theme</code> 로 <code>src/motion/themes/&lt;id&gt;/</code> 를 만들면 자동으로 나타난다.
         라이트/다크와 OS '동작 줄이기'에서도 확인할 것.
       </p>
       <label class="plan-pick">
@@ -60,9 +62,9 @@ const LOADER_STATES: RunState[] = ['idle', 'running', 'done', 'error']
       <RouterLink to="/" class="btn">채팅으로</RouterLink>
     </header>
 
-    <section v-for="t in MOTION_THEMES" :key="t.id" class="theme" :class="{ current: selected === t.id }" :style="accentVars(t)">
+    <section v-for="t in MOTION_THEMES" :key="t.id" class="theme" :class="{ current: selected === t.id }" :style="accentVars(t, isDark)">
       <div class="t-head">
-        <h2>{{ t.label }} <code>{{ t.id }}</code> <small>{{ catLabel(t) }}</small></h2>
+        <h2>{{ t.label }} <code>{{ t.id }}</code> <small>{{ categoryLabel(t.category) }}</small></h2>
         <p>{{ t.description }}</p>
         <button type="button" class="btn" :disabled="selected === t.id" @click="selected = t.id">
           {{ selected === t.id ? '사용 중' : '이 테마 사용' }}
@@ -72,8 +74,8 @@ const LOADER_STATES: RunState[] = ['idle', 'running', 'done', 'error']
       <h3>Loader <small>진행 카드 머리 · 34px</small></h3>
       <div class="row">
         <figure v-for="s in LOADER_STATES" :key="s">
-          <component :is="t.components.Loader" :state="s" :size="34" />
-          <component :is="t.components.Loader" :state="s" :size="68" />
+          <MotionLoader :theme="t" :state="s" :size="34" />
+          <MotionLoader :theme="t" :state="s" :size="68" />
           <figcaption>{{ s }}</figcaption>
         </figure>
       </div>
@@ -81,8 +83,8 @@ const LOADER_STATES: RunState[] = ['idle', 'running', 'done', 'error']
       <h3>ProgressMap <small>진행 카드 본문 · 140px · "{{ t.progressCaption }}"</small></h3>
       <div class="row">
         <figure>
-          <component
-            :is="t.components.ProgressMap"
+          <MotionProgressMap
+            :theme="t"
             :state="live.state"
             :steps="live.steps"
             :progress="live.progress"
@@ -92,7 +94,7 @@ const LOADER_STATES: RunState[] = ['idle', 'running', 'done', 'error']
           <figcaption>자동 재생 ({{ live.active ?? live.state }})</figcaption>
         </figure>
         <figure v-for="f in fixed" :key="f.name">
-          <component :is="t.components.ProgressMap" :state="f.state" :steps="f.steps" :progress="f.progress" :size="140" />
+          <MotionProgressMap :theme="t" :state="f.state" :steps="f.steps" :progress="f.progress" :size="140" />
           <figcaption>{{ f.name }}</figcaption>
         </figure>
       </div>
@@ -100,15 +102,15 @@ const LOADER_STATES: RunState[] = ['idle', 'running', 'done', 'error']
       <h3>Avatar · Hero</h3>
       <div class="row">
         <figure>
-          <component :is="t.components.Avatar" :running="true" />
+          <MotionAvatar :theme="t" :running="true" />
           <figcaption>running</figcaption>
         </figure>
         <figure>
-          <component :is="t.components.Avatar" :running="false" />
+          <MotionAvatar :theme="t" :running="false" />
           <figcaption>idle</figcaption>
         </figure>
         <figure>
-          <component :is="t.components.Hero" :size="112" />
+          <MotionHero :theme="t" :size="112" />
           <figcaption>Hero 112</figcaption>
         </figure>
       </div>

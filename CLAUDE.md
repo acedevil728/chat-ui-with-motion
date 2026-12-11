@@ -26,5 +26,6 @@
 
 ## 화면 코드를 고칠 때만
 
+- 화면 틀·넣을 곳: [web/README.md](web/README.md) 의 "화면 틀" — 칸 구성은 `AppShell.vue` 한 곳, 모션은 `'@/motion'` 공개 API 로만
 - 계약 타입: `web/src/types/agent.ts` (CONTRACT.md 와 같이 고침) · 화면 상태: `web/src/stores/reduce.ts`
-- 검증: `cd web; npm run build` (타입 검사 + 빌드 + 라이선스 점검). 중계 서버를 바꾸면 `python contract\check_agent.py` 와 `start.ps1 -FakeAgent` 로 확인
+- 검증: `cd web; npm run build` (타입 검사 + 모듈 경계 + 빌드 + 라이선스 점검). 중계 서버를 바꾸면 `python contract\check_agent.py` 와 `start.ps1 -FakeAgent` 로 확인

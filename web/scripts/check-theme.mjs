@@ -37,7 +37,8 @@ const accent = index.match(/^\s*accent:\s*\{[\s\S]*?\n\s*\},/m)?.[0]
 if (accent) check(/light:/.test(accent) && /dark:/.test(accent), 'accent 는 light·dark 둘 다')
 
 // ---------------------------------------------------------------- 각 .vue
-const ALLOWED_IMPORT = /^(vue|\.\.\/\.\.\/types|@\/types\/agent|@\/composables\/[\w/]+|\.\/[\w.-]+)$/
+// 테마가 가져와도 되는 것: vue · 슬롯 계약 · 테마 공용 도우미 · 자기 폴더 (check-boundaries.mjs 와 같은 규칙)
+const ALLOWED_IMPORT = /^(vue|\.\.\/\.\.\/types|\.\.\/\.\.\/shared\/[\w-]+|\.\/[\w.-]+)$/
 for (const f of readdirSync(dir).filter((n) => n.endsWith('.vue'))) {
   const src = readFileSync(join(dir, f), 'utf8')
   const tpl = src.match(/<template>([\s\S]*)<\/template>/)?.[1] ?? ''

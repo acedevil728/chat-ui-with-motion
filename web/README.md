@@ -73,20 +73,44 @@ Agent 서비스 계약: [../contract/CONTRACT.md](../contract/CONTRACT.md), 타�
 
 ```
 src/
+  App.vue         화면 틀(AppShell)의 세 칸에 사이드바 · 라우터 화면 · 근거 패널을 넣음
   config.ts       설정 파일 값 (앱 이름·저장 키·기본 테마)
+  router.ts       화면 주소 (lib/paths.ts 와 같게)
   api/            live.ts(EventSource) · mock/(재생 엔진·기본 예시 Agent) · types.ts
   examples/mock/  이 저장소 시연용 예시 Agent (init.ps1 이 지움)
   stores/         analysis.ts(Pinia) · reduce.ts(이벤트 → 화면 상태)
+  views/          ChatView (본문 칸: 머리 · 대화 · 입력창)
   components/
-    progress/     StepList · ProgressCard (로더·진행 맵은 선택된 모션 테마에서)
+    layout/       AppShell(화면 틀) · AppSidebar · sidebar/(SidebarBrand · AgentList · ThreadHistory · ColorModeButton)
+    chat/         ChatHeader · Composer · UserMessage · AgentMessage · EmptyState · QuestionsDialog
+    progress/     ProgressCard · StepList (로더·진행 맵은 모션 모듈에서)
     report/       ReportView(판정 배너 + Markdown) · FeedbackBar
     evidence/     EvidencePanel · EvidenceCard · SeriesChart(ECharts)
-    chat/         Composer · UserMessage · AgentMessage · EmptyState
-    layout/       HistorySidebar
-  motion/         types(슬롯 계약) · registry(자동 등록) · useMotionTheme · themes/<id>/
-  views/          ChatView · MotionLabView(/motion-lab)
-  lib/            markdown(markdown-it + DOMPurify) · highlight(highlight.js) · format
+  composables/    layout(폭 기준·사이드바) · theme(색 모드) · stickToBottom · copy · confirmTap
+  lib/            markdown(markdown-it + DOMPurify) · highlight(highlight.js) · format · status(상태 문구) · paths(주소) · errors
+  motion/         모션 모듈 — 앱은 '@/motion' 만 가져온다 (아래 "모션 테마")
+  styles/         base.css(디자인 토큰 · 공용 .btn .chip) · hljs.css
 ```
+
+## 화면 틀 (템플릿으로 쓸 때 지킬 것)
+
+```
+┌ AppShell ──────────────┬──────────────────────────────────────┬───────────────┐
+│ sidebar  (AppSidebar)  │ main  (RouterView → ChatView)        │ panel         │
+│  SidebarBrand          │  ChatHeader      [동작 버튼 = slot]   │ EvidencePanel │
+│  AgentList             │  대화: EmptyState 또는 질문·답 차례     │  EvidenceCard │
+│  새 대화                │    AgentMessage = 아바타 + 진행 카드    │               │
+│  ThreadHistory         │                   + 리포트 + 피드백     │               │
+│  바닥: 색 모드·모션·연결 │  dock: Composer + 안내 문구            │               │
+└────────────────────────┴──────────────────────────────────────┴───────────────┘
+ 넓은 화면: 세 칸 나란히 · ≤1180px: 오른쪽 패널이 서랍 · ≤820px: 사이드바도 서랍
+```
+
+- **칸 구성·폭·서랍 전환은 `AppShell.vue` 한 곳.** 폭은 `--sidebar-w`·`--panel-w`, 기준 폭은 `composables/layout.ts` 의 `BREAKPOINT`. 다른 컴포넌트는 칸 크기를 가정하지 않는다.
+- **바꾸는 값은 코드가 아니라 설정.** 앱 이름·부제·저장 키·기본 모션은 `template.config.json`, Agent 별 문구(소개·단계·예시·입력 안내·notice·피드백 라벨)는 Agent manifest.
+- **색은 `styles/base.css` 토큰만.** 강조색(`--accent*`)은 모션 테마가 바꾸고, 상태색은 `--ok --warn --fail --info`. 테마 전용 색은 그 테마 폴더에 둔다 (예: `themes/photo/tokens.css`).
+- **넣을 곳이 정해져 있다.** 머리 동작 버튼 → `ChatHeader` slot · 근거 종류 → `EvidenceCard` (+ `types/agent.ts`, CONTRACT.md) · 모션 → `motion/themes/<id>/` · 주소 → `router.ts` + `lib/paths.ts` · 상태 문구 → `lib/status.ts`
+- **검사:** `npm run build` = 타입 검사 + 모듈 경계(`check-boundaries`) + 빌드 + 라이선스 점검.
 
 ## 모션 테마
 
@@ -110,7 +134,23 @@ src/
 | 생활 | 원인 추적 | 로그 줄을 훑는 돋보기 | 단서 카드 = 단계, 빨간 실로 이어지고 원인 근거(fail)는 빨간 원 | 돋보기와 문서, 수사 보드 |
 | 생활 | 무전 교신 | 안테나에서 퍼지는 전파 | 중계탑 = 단계, 신호가 탑을 건너감 (접시 = 다른 Agent) | 무전기, 언덕 위 중계탑 |
 
-- 구조: `src/motion/types.ts`(슬롯 계약) · `registry.ts`(자동 등록) · `themes/<id>/`(테마별 컴포넌트)
+- 구조: `src/motion/` 안에 닫혀 있다
+
+  ```
+  motion/
+    index.ts          공개 API — 앱은 '@/motion' 에서만 가져온다
+    types.ts          슬롯 계약 (테마가 가져오는 유일한 앱 쪽 파일)
+    registry.ts       themes/*/index.ts 자동 등록 · 분류(반도체·AI·인프라·생활)
+    useMotionTheme.ts 선택 저장 + 강조색 반영 (accent.ts)
+    adapt.ts          분석 상태 → 슬롯 props (toRunState · toStepState)
+    slots/            MotionLoader · MotionProgressMap · MotionAvatar · MotionHero (현재 테마를 그림)
+    picker/           MotionPickerButton(사이드바에 놓는 버튼) · MotionPicker(패널) · ThemePreview
+    lab/              /motion-lab 화면
+    demo.ts           미리보기용 예시 진행
+    shared/           테마 공용 도우미 (useReducedMotion)
+    themes/<id>/      테마 (index.ts + 슬롯 컴포넌트, 전용 색은 tokens.css)
+  ```
+- 경계: 앱 → `'@/motion'` 만 · 테마 → 자기 폴더 · `../../types` · `../../shared/*` · `vue` 만 (`npm run check-boundaries`)
 - 슬롯 4개: `Loader`(진행 카드 머리), `ProgressMap`(진행 카드 본문), `Avatar`(채팅 프로필), `Hero`(첫 화면)
 - 새 테마: `npm run new-theme -- <id> "<메뉴 이름>" "<설명>" <분류: semi|ai|infra|life>` → 그림만 고침 → `npm run check-theme -- <id> --types` → `/motion-lab`
 - 새 테마 = `src/motion/themes/<id>/index.ts` 폴더 추가. 다른 파일은 고치지 않는다

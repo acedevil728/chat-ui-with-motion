@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import ChatView from './views/ChatView.vue'
+import { MotionLabView } from './motion'
 
 // 화면 주소
 //   /                               마지막에 쓴 Agent 로 이동
@@ -12,7 +13,7 @@ export const router = createRouter({
     { path: '/', name: 'home', component: ChatView },
     { path: '/a/:agentId', name: 'agent', component: ChatView, props: true },
     { path: '/a/:agentId/t/:threadId', name: 'thread', component: ChatView, props: true },
-    { path: '/motion-lab', name: 'motion-lab', component: () => import('./views/MotionLabView.vue') },
+    { path: '/motion-lab', name: 'motion-lab', component: MotionLabView },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })

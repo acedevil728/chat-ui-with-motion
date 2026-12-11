@@ -2,11 +2,11 @@
 import { IconAlertTriangle, IconCheck, IconMinus, IconX, IconLock, IconArrowForwardUp } from '@tabler/icons-vue'
 import type { StepView } from '@/stores/reduce'
 import { delegatedName, fmtElapsed, fmtToolCall } from '@/lib/format'
+import { STEP_STATUS_LABEL } from '@/lib/status'
 
 defineProps<{ steps: StepView[]; evidenceCount: Record<string, number>; agentId: string }>()
 const emit = defineEmits<{ select: [step: string] }>()
 
-const STATUS_LABEL = { pending: '대기', running: '진행 중', ok: '완료', warn: '주의', fail: '문제 발견', skipped: '건너뜀' }
 
 /** LLM 에 마스킹 토큰(<RCP_001> 등)으로 전달된 값이 입력에 있는지 */
 const hasMaskToken = (input: Record<string, unknown>) => /<[A-Z]+_\d{3}>/.test(JSON.stringify(input))
@@ -15,7 +15,7 @@ const hasMaskToken = (input: Record<string, unknown>) => /<[A-Z]+_\d{3}>/.test(J
 <template>
   <ol class="steps">
     <li v-for="s in steps" :key="s.key" class="step" :class="[s.status, { sub: !!s.parent }]">
-      <span class="dot" role="img" :aria-label="STATUS_LABEL[s.status]">
+      <span class="dot" role="img" :aria-label="STEP_STATUS_LABEL[s.status]">
         <IconCheck v-if="s.status === 'ok'" :size="12" :stroke-width="3" />
         <IconAlertTriangle v-else-if="s.status === 'warn'" :size="12" :stroke-width="2.5" />
         <IconX v-else-if="s.status === 'fail'" :size="12" :stroke-width="3" />

@@ -11,6 +11,7 @@ export const MOTION_CATEGORIES: { id: MotionCategory; label: string }[] = [
   { id: 'life', label: '생활' },
 ]
 const catRank = (t: MotionTheme) => MOTION_CATEGORIES.findIndex((c) => c.id === t.category)
+export const categoryLabel = (id: MotionCategory) => MOTION_CATEGORIES.find((c) => c.id === id)?.label ?? id
 
 const modules = import.meta.glob<{ default: MotionTheme }>('./themes/*/index.ts', { eager: true })
 

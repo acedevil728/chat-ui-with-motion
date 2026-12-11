@@ -3,6 +3,7 @@ import { computed, reactive, ref } from 'vue'
 import { useStorage } from '@vueuse/core'
 import { storageKey } from '@/config'
 import { api } from '@/api'
+import { errorMessage } from '@/lib/errors'
 import type { AgentInfo, Feedback, HistoryItem } from '@/types/agent'
 import { type AnalysisView, analysisKey, applyEvent, emptyAnalysis, fromRecord } from './reduce'
 
@@ -17,7 +18,7 @@ export const useAnalysisStore = defineStore('analysis', () => {
       agents.value = await api.agents()
       agentsError.value = undefined
     } catch (e) {
-      agentsError.value = (e as Error).message
+      agentsError.value = errorMessage(e)
     }
   }
 
@@ -53,7 +54,7 @@ export const useAnalysisStore = defineStore('analysis', () => {
       history[agentId] = await api.history(agentId)
       historyError.value = undefined
     } catch (e) {
-      historyError.value = (e as Error).message
+      historyError.value = errorMessage(e)
     }
   }
 

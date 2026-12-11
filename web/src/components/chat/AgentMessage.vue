@@ -5,11 +5,10 @@ import type { AnalysisView } from '@/stores/reduce'
 import { useAnalysisStore } from '@/stores/analysis'
 import ProgressCard from '../progress/ProgressCard.vue'
 import ReportView from '../report/ReportView.vue'
-import { useMotionTheme } from '@/motion/useMotionTheme'
+import { MotionAvatar } from '@/motion'
 
 const props = defineProps<{ analysis: AnalysisView }>()
 const store = useAnalysisStore()
-const { theme } = useMotionTheme()
 
 const agentName = computed(() => store.agentById(props.analysis.agent_id)?.name ?? props.analysis.agent_id)
 const openStep = (step: string) => store.openEvidence(props.analysis.key, { step })
@@ -18,7 +17,7 @@ const openEvidence = (id: string) => store.openEvidence(props.analysis.key, { fo
 
 <template>
   <div class="agent">
-    <component :is="theme.components.Avatar" :running="analysis.status === 'running'" />
+    <MotionAvatar :running="analysis.status === 'running'" />
     <div class="content">
       <div class="name">
         {{ agentName }}
