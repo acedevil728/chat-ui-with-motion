@@ -1,0 +1,9 @@
+/* 식각 테마 전용 색: 플라즈마 빛(보라). 다른 색은 공통 CSS 변수를 쓴다 */
+:root {
+  --etch-plasma: #a855f7;
+  --etch-plasma-glow: #d8b4fe;
+}
+:root[data-theme='dark'] {
+  --etch-plasma: #c084fc;
+  --etch-plasma-glow: #7e22ce;
+}

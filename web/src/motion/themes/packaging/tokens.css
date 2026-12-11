@@ -1,0 +1,18 @@
+/* 패키징 테마 고유 물체 색: 몰드 수지(검은 패키지), 금 본딩 와이어, 구리 리드, 실리콘 다이 */
+:root {
+  --pkg-mold: #26292e;
+  --pkg-mold-edge: #4c525b;
+  --pkg-wire: #b8860b;
+  --pkg-lead: #b87333;
+  --pkg-die: #7d8a99;
+  --pkg-die-edge: #4f5b69;
+}
+
+:root[data-theme='dark'] {
+  --pkg-mold: #2b2f35;
+  --pkg-mold-edge: #868e99;
+  --pkg-wire: #e6c15a;
+  --pkg-lead: #d0935f;
+  --pkg-die: #9aa7b6;
+  --pkg-die-edge: #c6d0db;
+}
