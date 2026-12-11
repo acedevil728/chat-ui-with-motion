@@ -1,0 +1,7 @@
+/* 카나리 테마 고유 물체 색: 새 부리 */
+:root {
+  --canary-beak: #d97706;
+}
+:root[data-theme='dark'] {
+  --canary-beak: #fbbf24;
+}

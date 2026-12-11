@@ -58,14 +58,14 @@ export interface AccentColors {
 }
 
 /** 선택 패널의 1차 분류 (이름은 registry.ts 의 MOTION_CATEGORIES) */
-export type MotionCategory = 'semi' | 'ai' | 'infra' | 'life'
+export type MotionCategory = 'semi' | 'ai' | 'devops' | 'life'
 
 export interface MotionTheme {
   /** 영문 소문자 id (폴더 이름과 같게) */
   id: string
   /** 선택 메뉴에 보이는 이름 */
   label: string
-  /** 분류: semi 반도체 · ai AI · infra 인프라 · life 생활 */
+  /** 분류: semi 반도체 · ai AI · devops DevOps · life 생활 */
   category: MotionCategory
   /** 한 줄 설명 */
   description: string

@@ -1,0 +1,13 @@
+/* 장애 대응 테마 고유 물체 색: 경광등(앰버/주황) */
+:root {
+  --incident-beacon: #ea580c;
+  --incident-beacon-glow: #fb923c;
+  --incident-beacon-soft: #ffedd5;
+  --incident-beacon-ink: #9a3412;
+}
+:root[data-theme='dark'] {
+  --incident-beacon: #fb923c;
+  --incident-beacon-glow: #fdba74;
+  --incident-beacon-soft: #3a2212;
+  --incident-beacon-ink: #fed7aa;
+}

@@ -11,7 +11,7 @@ export default defineMotionTheme({
   label: '패키징',
   description: '다이를 붙이고 와이어를 본딩해 칩 패키지로 감쌈',
   progressCaption: '패키지 자리 하나 = 단계 하나 · 빈 패드는 대기, 다이·와이어가 올라가면 조립 중, 검은 패키지는 완료(✓ 정상 · ! 경고 · ✕ 실패), 빗금 테두리는 외주(A2A)',
-  // 선택 패널의 분류: semi 반도체 · ai AI · infra 인프라 · life 생활
+  // 선택 패널의 분류: semi 반도체 · ai AI · devops DevOps · life 생활
   category: 'semi',
   order: 8,
   // 강조색: accent 는 흰 배경 위 글자 대비 4.5:1 이상

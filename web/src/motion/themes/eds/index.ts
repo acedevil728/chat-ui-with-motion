@@ -10,7 +10,7 @@ export default defineMotionTheme({
   label: 'EDS 검사',
   description: '프로브가 웨이퍼의 칩을 하나씩 찍어 양품·불량을 가림',
   progressCaption: '큰 칩 하나 = 단계 하나, 뱀 모양 순서로 검사 · ✓ 양품 · ! 주의 · ✕ 불량 · 점선 건너뜀 · 파란 테 = 외부 테스터',
-  // 선택 패널의 분류: semi 반도체 · ai AI · infra 인프라 · life 생활
+  // 선택 패널의 분류: semi 반도체 · ai AI · devops DevOps · life 생활
   category: 'semi',
   order: 7,
   // 강조색: 프로브 카드의 남청색. accent 는 흰 배경 위 글자 대비 4.5:1 이상

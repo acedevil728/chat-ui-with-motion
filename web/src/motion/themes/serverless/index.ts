@@ -10,7 +10,7 @@ export default defineMotionTheme({
   label: '서버리스',
   description: '이벤트가 오면 함수가 깨어나 실행되고 다시 잠듦',
   progressCaption: '선 = 이벤트 버스, 상자 하나 = 단계 하나. z = 대기, 강조색 = 실행 중, 배지 ✓ ! ✕ = 결과, 점선 화살표 = 다른 Agent 에 위임',
-  category: 'infra',
+  category: 'devops',
   order: 17,
   // 선택: 강조색 (생략하면 기본 앰버). accent 는 흰 배경 위 글자 대비 4.5:1 이상
   accent: {

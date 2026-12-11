@@ -7,7 +7,7 @@ import type { MotionCategory, MotionTheme } from './types'
 export const MOTION_CATEGORIES: { id: MotionCategory; label: string }[] = [
   { id: 'semi', label: '반도체' },
   { id: 'ai', label: 'AI' },
-  { id: 'infra', label: '인프라' },
+  { id: 'devops', label: 'DevOps' },
   { id: 'life', label: '생활' },
 ]
 const catRank = (t: MotionTheme) => MOTION_CATEGORIES.findIndex((c) => c.id === t.category)
