@@ -11,10 +11,10 @@
         <relativePath/>
     </parent>
 
-    <groupId>com.pht</groupId>
-    <artifactId>pht-agent-ui-api</artifactId>
+    <groupId>com.agentui</groupId>
+    <artifactId>agent-ui-api</artifactId>
     <version>0.1.0</version>
-    <name>pht-agent-ui-api</name>
+    <name>agent-ui-api</name>
     <description>Agent UI 백엔드 — 웹 UI 와 Agent 서비스 사이의 얇은 중계 계층 (BFF)</description>
 
     <properties>
@@ -42,7 +42,7 @@
     </dependencies>
 
     <build>
-        <finalName>pht-agent-ui-api</finalName>
+        <finalName>agent-ui-api</finalName>
         <plugins>
             <plugin>
                 <groupId>org.springframework.boot</groupId>

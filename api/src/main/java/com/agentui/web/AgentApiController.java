@@ -1,4 +1,4 @@
-package com.pht.agentui.web;
+package com.agentui.web;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -22,13 +22,13 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.pht.agentui.agent.AgentGateway;
-import com.pht.agentui.agent.AgentGateway.AgentResponse;
-import com.pht.agentui.agent.AgentGateway.AgentStream;
-import com.pht.agentui.agent.AgentRegistry;
-import com.pht.agentui.config.AgentProperties;
-import com.pht.agentui.web.ApiRequests.AnalyzeRequest;
-import com.pht.agentui.web.ApiRequests.FeedbackRequest;
+import com.agentui.agent.AgentGateway;
+import com.agentui.agent.AgentGateway.AgentResponse;
+import com.agentui.agent.AgentGateway.AgentStream;
+import com.agentui.agent.AgentRegistry;
+import com.agentui.config.AgentProperties;
+import com.agentui.web.ApiRequests.AnalyzeRequest;
+import com.agentui.web.ApiRequests.FeedbackRequest;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;

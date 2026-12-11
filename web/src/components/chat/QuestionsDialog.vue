@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// 테스트 질문 팝업 — Agent 가 /examples 로 준 입력(평가셋 질문·데모 알람)을 찾아보고 골라 실행한다.
+// 테스트 질문 팝업 — Agent 가 /examples 로 준 예시 입력을 찾아보고 골라 실행한다.
 // 정답은 Agent 가 주지 않는다 (입력만). 고르면 새 대화로 분석한다.
 import { computed, ref, watch } from 'vue'
 import { IconX, IconSearch, IconPlayerPlay, IconCopy, IconCheck } from '@tabler/icons-vue'
@@ -70,7 +70,7 @@ async function copy(ex: ExampleInput) {
       <div class="filters">
         <label class="search">
           <IconSearch :size="15" />
-          <input v-model="q" type="search" placeholder="케이스 ID · 알람 코드 · 메시지 검색" aria-label="검색" />
+          <input v-model="q" type="search" placeholder="ID · 라벨 · 입력 내용 검색" aria-label="검색" />
         </label>
         <div class="kinds">
           <button type="button" class="chip" :class="kind ? 'muted' : 'accent'" @click="kind = undefined">전체 {{ examples.length }}</button>

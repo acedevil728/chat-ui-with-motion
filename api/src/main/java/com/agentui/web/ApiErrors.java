@@ -1,4 +1,4 @@
-package com.pht.agentui.web;
+package com.agentui.web;
 
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -13,8 +13,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.pht.agentui.agent.AgentNotFoundException;
-import com.pht.agentui.agent.AgentUnavailableException;
+import com.agentui.agent.AgentNotFoundException;
+import com.agentui.agent.AgentUnavailableException;
 
 /** 오류 응답 형식: {@code {"error": "CODE", "message": "..."}} (Agent 서비스와 같은 형식) */
 @RestControllerAdvice

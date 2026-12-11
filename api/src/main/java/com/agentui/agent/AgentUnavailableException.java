@@ -1,4 +1,4 @@
-package com.pht.agentui.agent;
+package com.agentui.agent;
 
 /** Agent 서비스에 연결할 수 없거나 응답이 시간 안에 오지 않음 → 503 */
 public class AgentUnavailableException extends RuntimeException {

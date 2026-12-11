@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, reactive, ref } from 'vue'
 import { useStorage } from '@vueuse/core'
+import { storageKey } from '@/config'
 import { api } from '@/api'
 import type { AgentInfo, Feedback, HistoryItem } from '@/types/agent'
 import { type AnalysisView, analysisKey, applyEvent, emptyAnalysis, fromRecord } from './reduce'
@@ -9,7 +10,7 @@ export const useAnalysisStore = defineStore('analysis', () => {
   // ---------------------------------------------------------------- Agent
   const agents = ref<AgentInfo[]>([])
   const agentsError = ref<string>()
-  const lastAgentId = useStorage('pht-agent.lastAgent', '')
+  const lastAgentId = useStorage(storageKey('lastAgent'), '')
 
   async function loadAgents() {
     try {

@@ -1,11 +1,12 @@
 import { createSharedComposable, useStorage } from '@vueuse/core'
 import { computed, watchEffect } from 'vue'
 import { useTheme } from '@/composables/theme'
+import { storageKey } from '@/config'
 import { DEFAULT_THEME_ID, MOTION_THEMES, findTheme } from './registry'
 
 /** 선택된 모션 테마 (localStorage 저장). 강조색이 있는 테마는 <html> 의 CSS 변수를 덮어쓴다 */
 export const useMotionTheme = createSharedComposable(() => {
-  const selected = useStorage('pht-agent.motion', DEFAULT_THEME_ID)
+  const selected = useStorage(storageKey('motion'), DEFAULT_THEME_ID)
   const theme = computed(() => findTheme(selected.value))
   const { isDark } = useTheme()
 

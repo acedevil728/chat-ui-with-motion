@@ -1,4 +1,4 @@
-package com.pht.agentui.web;
+package com.agentui.web;
 
 import java.io.IOException;
 import java.util.UUID;

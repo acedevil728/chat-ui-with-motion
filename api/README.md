@@ -1,5 +1,7 @@
 # Agent UI 백엔드 (Spring Boot 4.1, Java 21)
 
+> **선택 사항.** 기본 중계 서버는 `server/relay.mjs`(Node, 같은 `/api` 계약)이다. 이 Spring 서버는 설정 파일의 `backend: "spring"` 또는 `start.ps1 -Backend spring` 일 때만 쓰며, Agent 목록은 `start.ps1` 이 설정 파일에서 `SPRING_APPLICATION_JSON` 으로 넘긴다.
+
 웹 UI 와 **여러 Agent 서비스** 사이의 **얇은 중계 계층(BFF)**. 실제 기능(분석, LLM 호출, Tool, Recipe ID 마스킹·복원, 분석 이력·피드백 저장)은 모두 Agent 서비스에 있다.
 
 ```
@@ -32,7 +34,7 @@ Agent 서비스 계약: [agent/API.md](../../agent/API.md)
 | `GET /api/agents/{id}/report/{aid}` | `GET /v1/report/{aid}` |
 | `POST /api/agents/{id}/feedback` | `POST /v1/feedback` |
 | `GET /api/agents/{id}/examples` | `GET /v1/examples` |
-| `GET /api/health` | 이 서버 상태 + Agent 별 상태 (`{"status":"UP","agents":{"pht-alarm":"UP",...}}`) |
+| `GET /api/health` | 이 서버 상태 + Agent 별 상태 (`{"status":"UP","agents":{"example":"UP",...}}`) |
 
 등록되지 않은 `id` 는 `404 AGENT_NOT_FOUND`, 연결 실패는 `503 AGENT_UNAVAILABLE`.
 
@@ -43,7 +45,7 @@ Agent 서비스 계약: [agent/API.md](../../agent/API.md)
 ```yaml
 agents:
   list:
-    - id: pht-alarm
+    - id: example
       name: Photo 알람 분석 Agent        # manifest 를 못 받을 때 표시 이름
       base-url: http://127.0.0.1:8100
     - id: test-triage
@@ -88,7 +90,7 @@ Vite dev 서버가 `/api` 를 이 서버(기본 8080)로 프록시한다.
 ```powershell
 cd agent-ui\web; npm run build
 cd ..\api; .\mvnw.cmd -DskipTests package
-$env:UI_STATIC_DIR = '..\web\dist'; java -jar target\pht-agent-ui-api.jar
+$env:UI_STATIC_DIR = '..\web\dist'; java -jar target\agent-ui-api.jar
 ```
 
 ## 테스트

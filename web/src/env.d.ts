@@ -1,10 +1,9 @@
 /// <reference types="vite/client" />
 interface ImportMetaEnv {
   readonly VITE_API_MODE?: 'mock' | 'live'
-  /** 사이드바 상단 제목 (기본 Agent Console) */
-  readonly VITE_APP_TITLE?: string
-  readonly VITE_APP_SUBTITLE?: string
 }
+/** vite.config.ts 가 설정 파일(template.config.json)에서 넣는 화면 설정 — src/config.ts 로 쓴다 */
+declare const __APP_CONFIG__: { title: string; subtitle: string; storagePrefix: string; defaultTheme: string }
 interface ImportMeta {
   readonly env: ImportMetaEnv
 }

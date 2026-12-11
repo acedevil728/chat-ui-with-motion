@@ -1,4 +1,4 @@
-package com.pht.agentui.config;
+package com.agentui.config;
 
 import java.nio.file.Path;
 

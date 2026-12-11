@@ -9,9 +9,9 @@ const props = withDefaults(defineProps<HeroProps>(), { size: 112 })
 const width = computed(() => Math.round(props.size * 2.75))
 
 const LINES = [
-  { cls: 'cmd', text: '$ pht-agent analyze --alarm PRC-E-4030' },
-  { cls: 'log', text: '› lookup_alarm  read_file  splunk_trace' },
-  { cls: 'log', text: '› read_query  server_snapshot  search_cases' },
+  { cls: 'cmd', text: '$ agent analyze --input incident.log' },
+  { cls: 'log', text: '› lookup  read_file  search_logs' },
+  { cls: 'log', text: '› query_db  check_server  search_cases' },
   { cls: 'ok', text: '✓ 7/7 steps passed · report ready' },
 ]
 </script>

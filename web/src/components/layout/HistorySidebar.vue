@@ -8,6 +8,7 @@ import { fmtRelative } from '@/lib/format'
 import type { HistoryItem } from '@/types/agent'
 import { api } from '@/api'
 import { useMotionTheme } from '@/motion/useMotionTheme'
+import { APP } from '@/config'
 
 const emit = defineEmits<{ collapse: []; navigate: [] }>()
 const store = useAnalysisStore()
@@ -17,8 +18,8 @@ const theme = useTheme()
 const motion = useMotionTheme()
 const isDev = import.meta.env.DEV
 
-const APP_TITLE = import.meta.env.VITE_APP_TITLE || 'Agent Console'
-const APP_SUBTITLE = import.meta.env.VITE_APP_SUBTITLE || '공용 Agent 분석 화면'
+const APP_TITLE = APP.title
+const APP_SUBTITLE = APP.subtitle
 
 const agentId = computed(() => (route.params.agentId as string | undefined) ?? store.defaultAgentId)
 const activeThread = computed(() => route.params.threadId as string | undefined)

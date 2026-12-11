@@ -1,6 +1,6 @@
 # Agent Console — Web UI
 
-여러 Agent 가 함께 쓰는 범용 웹 화면입니다 (과제정의서 §7.9). 첫 Agent 는 Photo 공정 알람 분석 Agent.
+여러 Agent 가 함께 쓰는 범용 웹 화면입니다. 앱 이름·저장 키·기본 모션 테마는 설정 파일(`../template.config.json`)에서 빌드 때 들어옵니다 (`src/config.ts`).
 Vue 3 + Vite + TypeScript로 만들었고, Agent 진행 상황을 SSE로 받아 채팅 형태로 보여 줍니다.
 
 ## 실행
@@ -19,8 +19,8 @@ npm run dev
 
 | 모드 | 설정 | 동작 |
 |---|---|---|
-| mock (기본) | `VITE_API_MODE=mock` | 백엔드 없이 예시 Agent 두 개를 재생합니다: Photo 알람 분석(7단계, 시나리오 6종), 테스트 실패 분석(5단계, A2A 위임·추가 정보 요청 예시). 이력은 브라우저 localStorage 에 Agent 별로 저장됩니다. **실제 분석 결과가 아닙니다.** |
-| live | `VITE_API_MODE=live` | `/api`를 UI 백엔드(`agent-ui/api`, `VITE_API_PROXY`, 기본 http://localhost:8080)로 프록시합니다. |
+| mock (기본) | `VITE_API_MODE=mock` | 백엔드 없이 예시를 재생합니다. `src/examples/mock/pack.ts` 가 있으면 그 예시 Agent 들(이 저장소: Photo 알람 분석 7단계·시나리오 6종, 테스트 실패 분석 5단계·A2A 위임·추가 정보 요청), 없으면 기본 예시 Agent 하나(`src/api/mock/agent.ts`). 이력은 localStorage. **실제 분석 결과가 아닙니다.** |
+| live | `VITE_API_MODE=live` | `/api`를 UI 중계 서버(`server/relay.mjs` 또는 Spring `api/`, `VITE_API_PROXY`, 기본 설정의 `ports.api`)로 프록시합니다. |
 
 `.env.example`을 `.env`로 복사해서 바꿉니다.
 
@@ -42,7 +42,7 @@ npm run build
 
 ## API 계약 (live 모드) — 여러 Agent 공용
 
-기준: [agent/API.md](../../agent/API.md) (Agent 서비스 계약), 타입: `src/types/agent.ts`. 설계 배경: [../docs/DESIGN.md](../docs/DESIGN.md)
+Agent 서비스 계약: [../contract/CONTRACT.md](../contract/CONTRACT.md), 타입: `src/types/agent.ts`. 설계 배경: [../docs/DESIGN.md](../docs/DESIGN.md)
 
 | API | 내용 |
 |---|---|
@@ -73,7 +73,9 @@ npm run build
 
 ```
 src/
-  api/            live.ts(EventSource) · mock/(예시 Agent 2개 재생) · types.ts
+  config.ts       설정 파일 값 (앱 이름·저장 키·기본 테마)
+  api/            live.ts(EventSource) · mock/(재생 엔진·기본 예시 Agent) · types.ts
+  examples/mock/  이 저장소 시연용 예시 Agent (init.ps1 이 지움)
   stores/         analysis.ts(Pinia) · reduce.ts(이벤트 → 화면 상태)
   components/
     progress/     StepList · ProgressCard (로더·진행 맵은 선택된 모션 테마에서)
@@ -81,7 +83,7 @@ src/
     evidence/     EvidencePanel · EvidenceCard · SeriesChart(ECharts)
     chat/         Composer · UserMessage · AgentMessage · EmptyState
     layout/       HistorySidebar
-  motion/         types(슬롯 계약) · registry(자동 등록) · useMotionTheme · themes/{photo,dev}/
+  motion/         types(슬롯 계약) · registry(자동 등록) · useMotionTheme · themes/{photo,dev,coffee}/
   views/          ChatView · MotionLabView(/motion-lab)
   lib/            markdown(markdown-it + DOMPurify) · highlight(highlight.js) · format
 ```
@@ -92,11 +94,12 @@ src/
 
 | 테마 | 로더 | 진행 맵 | 아바타 · 첫 화면 |
 |---|---|---|---|
-| Photo 공정 (기본) | PR 방울이 중앙에서 퍼지는 Spin coating | Scanner 슬릿이 지나간 shot 에 회로 패턴이 드러남 | 노광된 웨이퍼 |
+| Photo 공정 | PR 방울이 중앙에서 퍼지는 Spin coating | Scanner 슬릿이 지나간 shot 에 회로 패턴이 드러남 | 노광된 웨이퍼 |
 | 개발자 | 터미널에 코드가 타이핑됨 (프로그램 실행) | Agent 허브 ↔ 코드·로그·DB·서버·사례·리포트 사이 요청·응답 패킷, 단계별 작업 모션 (로그 스크롤, DB 행 스캔, CPU 막대, 테스트 통과) | `>_` 프롬프트, 명령이 타이핑되는 터미널 |
 
 - 구조: `src/motion/types.ts`(슬롯 계약) · `registry.ts`(자동 등록) · `themes/<id>/`(테마별 컴포넌트)
 - 슬롯 4개: `Loader`(진행 카드 머리), `ProgressMap`(진행 카드 본문), `Avatar`(채팅 프로필), `Hero`(첫 화면)
+- 새 테마: `npm run new-theme -- <id> "<메뉴 이름>"` → 그림만 고침 → `npm run check-theme -- <id> --types` → `/motion-lab`
 - 새 테마 = `src/motion/themes/<id>/index.ts` 폴더 추가. 다른 파일은 고치지 않는다
 - 미리보기: `/motion-lab` (모든 테마 × 모든 상태, 개발 모드에서는 사이드바 "모션" 링크)
 - Claude 스킬: `agent-ui/.claude/skills/motion-theme/` — 메인 테마와 원하는 모션을 말하면 가능 여부를 먼저 판정한 뒤 테마를 만든다

@@ -1,5 +1,6 @@
 // 모션 테마 자동 등록: src/motion/themes/<id>/index.ts 의 default export 를 모두 읽는다.
 // 새 테마는 폴더 하나를 추가하는 것으로 끝난다 (이 파일은 고치지 않는다).
+import { APP } from '@/config'
 import type { MotionTheme } from './types'
 
 const modules = import.meta.glob<{ default: MotionTheme }>('./themes/*/index.ts', { eager: true })
@@ -14,7 +15,8 @@ export const MOTION_THEMES: MotionTheme[] = Object.entries(modules)
   })
   .sort((a, b) => (a.order ?? 100) - (b.order ?? 100) || a.label.localeCompare(b.label))
 
-export const DEFAULT_THEME_ID = 'photo'
+/** 기본 테마는 설정 파일의 motion.defaultTheme */
+export const DEFAULT_THEME_ID = APP.defaultTheme
 
 export function findTheme(id: string | null | undefined): MotionTheme {
   return MOTION_THEMES.find((t) => t.id === id) ?? MOTION_THEMES.find((t) => t.id === DEFAULT_THEME_ID) ?? MOTION_THEMES[0]!

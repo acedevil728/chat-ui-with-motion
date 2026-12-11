@@ -2,6 +2,7 @@ import { defineConfig, loadEnv, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { fileURLToPath, URL } from 'node:url'
 import { mkdirSync, writeFileSync } from 'node:fs'
+import { loadConfig, webConfig } from '../config/load.mjs'
 
 const ROOT = fileURLToPath(new URL('.', import.meta.url))
 
@@ -36,15 +37,18 @@ function bundledPackages(): Plugin {
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, ROOT, '')
+  const cfg = loadConfig() // template.config.json (또는 상위 폴더 agent-ui.config.json)
   return {
     root: ROOT,
     plugins: [vue(), bundledPackages()],
+    // 화면 설정(앱 이름·저장 키 접두어·기본 모션 테마)은 설정 파일에서 넣는다 → src/config.ts
+    define: { __APP_CONFIG__: JSON.stringify(webConfig(cfg)) },
     resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
     server: {
-      port: 5173,
+      port: cfg.ports.web,
       proxy: {
-        // live 모드: Agent UI 백엔드(Spring Boot, agent-ui/api)로 프록시. SSE는 버퍼링 없이 그대로 전달된다.
-        '/api': { target: env.VITE_API_PROXY || 'http://localhost:8080', changeOrigin: true },
+        // live 모드: UI 중계 서버(server/relay.mjs 또는 Spring api)로 프록시. SSE는 버퍼링 없이 그대로 전달된다.
+        '/api': { target: env.VITE_API_PROXY || `http://localhost:${cfg.ports.api}`, changeOrigin: true },
       },
     },
     build: {

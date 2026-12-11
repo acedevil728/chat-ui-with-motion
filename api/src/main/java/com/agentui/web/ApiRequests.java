@@ -1,4 +1,4 @@
-package com.pht.agentui.web;
+package com.agentui.web;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;

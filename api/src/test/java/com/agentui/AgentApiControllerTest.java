@@ -1,4 +1,4 @@
-package com.pht.agentui;
+package com.agentui;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

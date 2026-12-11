@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./web/node_modules/**)",
+      "Read(./web/dist/**)",
+      "Read(./api/target/**)",
+      "Read(./.run/**)"
+    ]
+  }
+}

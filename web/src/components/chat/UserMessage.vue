@@ -5,7 +5,8 @@ import { highlight } from '@/lib/highlight'
 const props = defineProps<{ input: string; at: string }>()
 
 const isJson = computed(() => /^\s*[{[]/.test(props.input))
-const isLog = computed(() => /\bALARM\b|code=/.test(props.input) && !isJson.value)
+// 로그 라인: 시각 + 레벨(INFO·WARN·ERROR 등) 이 있거나 key=value 가 있으면
+const isLog = computed(() => !isJson.value && (/\b(TRACE|DEBUG|INFO|WARN|WARNING|ERROR|FATAL|ALARM)\b/.test(props.input) || /\w=\S/.test(props.input)))
 const html = computed(() => (isJson.value ? highlight(props.input, 'json') : ''))
 // 로그 라인의 key=value 강조
 const logParts = computed(() => {

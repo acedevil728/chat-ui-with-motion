@@ -6,7 +6,7 @@ server:
 
 spring:
   application:
-    name: pht-agent-ui-api
+    name: agent-ui-api
   threads:
     virtual:
       enabled: true        # SSE 중계는 연결당 스레드 하나를 오래 쓰므로 가상 스레드 사용
@@ -15,8 +15,8 @@ agents:
   # 연결할 Agent 목록. id 는 화면 주소(/a/{id})와 API 경로(/api/agents/{id}/...)에 쓰인다.
   # 추가 예 (명령줄): --agents.list[1].id=test-triage --agents.list[1].name="테스트 실패 분석 Agent" --agents.list[1].base-url=http://127.0.0.1:8101
   list:
-    - id: ${AGENT_ID:pht-alarm}
-      name: ${AGENT_NAME:Photo 알람 분석 Agent}
+    - id: ${AGENT_ID:example}
+      name: ${AGENT_NAME:예시 Agent}
       base-url: ${AGENT_BASE_URL:http://127.0.0.1:8100}
   connect-timeout: 3s
   read-timeout: 30s        # JSON 요청 (분석 요청, 이력 조회 등). SSE 스트림에는 적용하지 않음

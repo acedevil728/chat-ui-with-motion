@@ -1,4 +1,4 @@
-package com.pht.agentui.agent;
+package com.agentui.agent;
 
 /** 설정에 없는 Agent id → 404 */
 public class AgentNotFoundException extends RuntimeException {

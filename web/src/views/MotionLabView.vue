@@ -21,7 +21,7 @@ function accentVars(t: MotionTheme) {
 // step 수·종류가 다른 예시 계획 (Agent 마다 다르다는 것을 확인)
 const PLANS: { name: string; steps: StepDef[] }[] = [
   {
-    name: '7단계 (알람 분석)',
+    name: '7단계 (예: 알람 분석)',
     steps: [
       { key: 'definition', title: '알람 정의 조회', short: '정의', kind: 'lookup' },
       { key: 'code', title: '코드·문서 읽기', short: '코드', kind: 'code' },

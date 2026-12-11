@@ -1,6 +1,6 @@
 // 예시 시나리오 (과제정의서 §6.7). 모두 합성 데이터이다.
 // 백엔드 없이 화면을 시연하기 위한 재생 데이터이며, 실제 Agent 결과가 아니다.
-import { Script, rng, series, times } from './script'
+import { Script, rng, series, times } from '@/api/mock/script'
 import { type AlarmReport, alarmDisplay } from './alarmReport'
 
 /** 데모용 예시 알람 (mockApi 가 ExampleInput 으로 변환) */

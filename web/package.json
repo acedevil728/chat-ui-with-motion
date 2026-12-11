@@ -9,7 +9,9 @@
     "preview": "vite preview",
     "typecheck": "vue-tsc -b",
     "license:check": "node scripts/check-licenses.mjs",
-    "license:notices": "node scripts/check-licenses.mjs --notices"
+    "license:notices": "node scripts/check-licenses.mjs --notices",
+    "new-theme": "node scripts/new-theme.mjs",
+    "check-theme": "node scripts/check-theme.mjs"
   },
   "dependencies": {
     "@fontsource/jetbrains-mono": "^5.3.1",

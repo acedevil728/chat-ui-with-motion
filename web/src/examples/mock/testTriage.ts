@@ -1,7 +1,7 @@
 // 두 번째 예시 Agent: 테스트 실패 분석. 알람 분석 Agent 와 step 이 전혀 다르고,
 // 로그 분석을 다른 Agent(로그 분석 Agent)에 위임하는 A2A 예시를 포함한다. 모두 가상 데이터.
 import type { AgentInfo, ReportDisplay } from '@/types/agent'
-import { Script } from './script'
+import { Script } from '@/api/mock/script'
 
 export const LOG_AGENT = { id: 'log-analyzer', name: '로그 분석 Agent' }
 

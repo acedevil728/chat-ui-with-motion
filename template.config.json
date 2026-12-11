@@ -1,0 +1,23 @@
+{
+  "_doc": "Agent UI 템플릿 설정 — 이 파일 하나만 고치면 된다 (init.ps1 이 만들어 준다). 상위 폴더에 agent-ui.config.json 이 있으면 그 파일이 우선",
+  "app": {
+    "title": "Agent Console",
+    "subtitle": "공용 Agent 분석 화면",
+    "storagePrefix": "agent-ui"
+  },
+  "motion": { "defaultTheme": "dev" },
+  "backend": "node",
+  "ports": { "web": 5173, "api": 8080 },
+  "agents": [
+    {
+      "id": "example",
+      "name": "예시 Agent",
+      "url": "http://127.0.0.1:8100",
+      "start": { "cwd": ".", "command": ["python", "-u", "contract/example_agent.py", "--port", "8100"] }
+    }
+  ],
+  "fakeAgents": [
+    { "id": "fake-alarm", "port": 8100, "profile": "alarm" },
+    { "id": "fake-test", "port": 8101, "profile": "test" }
+  ]
+}

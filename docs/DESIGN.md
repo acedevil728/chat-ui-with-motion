@@ -1,6 +1,8 @@
 # Agent UI 설계 문서
 
-최종 수정: 2026-12-09 · 대상: `agent-ui/` (web, api, dev, 실행 스크립트) · 관련: [agent/API.md](../../agent/API.md), 과제정의서 §7.9
+> **사람용 설계 기록이다. 템플릿을 새 프로젝트에 입히는 데는 필요 없다** — [CLAUDE.md](../CLAUDE.md) 와 [contract/CONTRACT.md](../contract/CONTRACT.md) 를 본다.
+
+최종 수정: 2026-12-11 · 대상: `agent-ui/` (web, server, api, contract, dev, 실행 스크립트) · 관련: [contract/CONTRACT.md](../contract/CONTRACT.md), 과제정의서 §7.9
 
 이 문서는 Agent UI 가 **어떤 과정으로 지금 구조가 되었는지(결정 이력)** 와 **지금 구조·계약·확장 방법**을 함께 남긴다.
 새로 합류한 사람이 "왜 이렇게 생겼나"를 코드 없이 이해하고, 같은 판단 기준으로 고칠 수 있게 하는 것이 목적이다.
@@ -32,6 +34,7 @@
 | 10 | 여러 Agent 가 공용으로 쓰는 UI. Agent 별로 step 이 다르게 떠야 함 | ① Agent 가 **manifest**(이름·설명·기본 단계 계획·입력 안내)를 제공 ② 분석 시작 때 **`plan` 이벤트**로 이번 단계 계획 ③ 계획에 없던 단계는 **들어오는 대로 추가** ④ 결과는 **표시용 리포트(ReportDisplay)** + Agent 고유 원본은 `data` ⑤ BFF 에 **Agent 등록부**(`agents.list`), 경로 `/api/agents/{id}/...` | 단계·결과가 화면 코드에 박혀 있으면 Agent 마다 화면을 고쳐야 한다. "Agent 가 선언하고 화면은 그린다"로 바꾸면 새 Agent 는 설정 한 줄 |
 | 11 | 나중에 A2A 통신의 결과로 답이 나올 수도 있음 | UI·BFF 는 **A2A 전송을 모른다.** 사용자가 고른 Agent 가 위임 결과를 같은 이벤트로 바꿔 보내고, 단계·근거에 **`agent`(수행 Agent)·`parent`(상위 단계)** 를 싣는다. `input_required`(추가 정보 요청), 리포트 `contributors`(기여 Agent) 추가. 필드는 A2A 개념(Agent Card, Task, TaskState, Artifact)에 대응 | A2A 프로토콜이 바뀌어도 화면 계약은 그대로. 화면은 "누가 했는지"만 정확히 보여 주면 된다 |
 | 12 | 설계 과정과 내용을 agent-ui 폴더에 문서로 | 이 문서 | — |
+| 13 | 다른 곳에 템플릿으로 쓰임 — 입힐 때 AI 가 쓰는 토큰을 최소로 | ① **설정 파일 하나**(`template.config.json`, 서브모듈이면 상위 `agent-ui.config.json`)를 웹(빌드 때 `__APP_CONFIG__`)·중계 서버·`start/stop.ps1` 이 같이 읽음 ② `init.ps1` 이 설정을 쓰고 시연 예시를 지움 ③ 도메인 흔적 분리: 시연 mock 은 `web/src/examples`, 이름 중립화(`com.agentui`, 저장 키 접두어는 설정) ④ 계약을 템플릿 안에: `contract/CONTRACT.md`(한 장)·`example_agent.py`·`check_agent.py` ⑤ 중계 서버 기본을 **Node(`server/relay.mjs`, 의존성 없음)** 로, Spring 은 `backend: spring` 일 때만 ⑥ AI 진입 문서 `CLAUDE.md`, 생성물 읽기 금지 | 적용할 때 읽는 양: 약 5만 토큰 → 수천. 코드는 고치지 않고 설정·계약만 다룬다. JDK 없이도 돌게 해 빌드·Java 파일 읽기를 뺐다 |
 
 ### 검토했지만 택하지 않은 안
 
@@ -51,7 +54,7 @@
    │  /api/agents                     Agent 목록 (manifest + 상태)
    │  /api/agents/{id}/analyze …      분석 요청 · SSE · 이력 · 피드백
    ▼
-UI 백엔드 (Spring Boot 4.1 · Java 21, agent-ui/api) — 중계 전용
+UI 중계 서버 (기본 Node: server/relay.mjs · 선택 Spring Boot 4.1: agent-ui/api) — 중계 전용, 같은 /api 계약
    │  설정 agents.list[] 에서 id 로 주소를 찾아 /v1/* 로 그대로 전달
    ▼
 Agent 서비스들 (agent/ …)  ──(A2A, 선택)──▶ 다른 Agent 들
@@ -60,13 +63,13 @@ Agent 서비스들 (agent/ …)  ──(A2A, 선택)──▶ 다른 Agent 들
 | 구성 | 책임 | 하지 않는 것 |
 |---|---|---|
 | web | Agent 선택·대화·진행 표시·리포트·근거·피드백 화면, 모션 테마, mock 재생 | 분석, 결과 해석(그리기만) |
-| api (BFF) | Agent 등록부(manifest 캐시·상태), 경로 중계, 입력 형식 검증, 요청 ID, SSE 무버퍼 중계, 오류 변환, 정적 화면 제공(선택) | 분석, LLM, DB, 이력 저장, 마스킹, A2A |
+| server/relay.mjs 또는 api (BFF) | Agent 등록부(manifest 캐시·상태), 경로 중계, 입력 형식 검증, 요청 ID, SSE 무버퍼 중계, 오류 변환, 정적 화면 제공(선택) | 분석, LLM, DB, 이력 저장, 마스킹, A2A |
 | Agent 서비스 | manifest, 분석 실행(plan·step·evidence·report), 이력·피드백 저장, 마스킹·복원, A2A 조율 | 화면 |
 | dev/fake_agent.py | 개발용 가짜 Agent (프로필 alarm / test) | 실제 분석 |
 
 ## 4. 계약 요약
 
-전체: [agent/API.md](../../agent/API.md), 타입: [web/src/types/agent.ts](../web/src/types/agent.ts)
+전체: [contract/CONTRACT.md](../contract/CONTRACT.md), 타입: [web/src/types/agent.ts](../web/src/types/agent.ts)
 
 - **manifest**: `name · description · version · steps[] · input · notice · feedback.correction_label · delegates[]`
 - **StepDef**: `key · title · hint? · short? · kind? · agent? · parent?` — `kind` 는 아이콘·모션 선택용 (`lookup code log db server search test llm delegate report generic`)
@@ -110,27 +113,29 @@ Agent 서비스들 (agent/ …)  ──(A2A, 선택)──▶ 다른 Agent 들
 - 자동 등록: `web/src/motion/themes/<id>/index.ts` (registry 는 고치지 않음)
 - **단계 수에 의존하지 않을 것**: Photo 노광 맵은 진행률만 사용, 개발자 다이어그램은 단계 수만큼 원형 배치 + `kind` 별 아이콘·작업 모션(DB 행 스캔, 로그 스크롤, 테스트 통과, 위임 화살표 등)
 - 검증: `/motion-lab` 에서 3·5·7 단계 예시 계획으로 확인
-- Claude 스킬: [../.claude/skills/motion-theme/SKILL.md](../.claude/skills/motion-theme/SKILL.md) — 가능/단순화/안 됨 판정 → 슬롯 배치 → 구현 규칙 → 검증
+- 만들기·검사: `npm run new-theme -- <id> "<이름>"` (규칙을 지키는 뼈대 4개 생성) → 그림만 고침 → `npm run check-theme -- <id> --types` (접근성·모션 줄이기·SVG id·단계 수 무관·의존성·번쩍임 검사)
+- Claude 스킬: [../.claude/skills/motion-theme/SKILL.md](../.claude/skills/motion-theme/SKILL.md) — 판정 → 뼈대 생성 → 검사 → `/motion-lab`. 판정이 애매할 때만 `reference.md`
 
 ## 7. 확장 방법
 
 | 하고 싶은 것 | 할 일 | 화면 코드 변경 |
 |---|---|---|
-| 새 Agent 연결 | Agent 가 `/v1/*` 계약 구현 → `agents.list` 에 `{id, name, base-url}` 한 줄 (또는 `start.cmd -ApiArgs`) | 없음 |
+| 새 Agent 연결 | Agent 가 `/v1/*` 계약 구현(`contract/check_agent.py` 로 확인) → 설정 파일 `agents` 에 `{id, name, url, start?}` 한 줄 (`init.ps1` 이 써 줌) | 없음 |
 | Agent 의 단계 바꾸기 | manifest `steps` 또는 분석별 `plan` 변경 | 없음 |
 | A2A 위임 결과 표시 | Agent 가 하위 단계·근거에 `agent`·`parent` 를 실어 보냄, 리포트에 `contributors` | 없음 |
 | 새 단계 종류 아이콘 | `StepKind` 에 값 추가 → 각 모션 테마에서 아이콘 추가 (모르는 값은 generic 으로 그려지므로 급하지 않음) | 테마만 |
 | 새 근거 종류 | `Evidence` 유니온 + `EvidenceCard` 렌더러 추가 | 있음 (드묾) |
 | 새 모션 테마 | `motion/themes/<id>/` 폴더 추가 (스킬 사용) | 없음 |
-| 앱 이름 바꾸기 | `VITE_APP_TITLE`, `VITE_APP_SUBTITLE` | 없음 |
+| 앱 이름·저장 키·기본 모션 | 설정 파일 `app`·`motion` | 없음 |
 
 ## 8. 검증
 
 | 대상 | 방법 |
 |---|---|
-| 웹 | `npm run build` (타입 검사 + 빌드 + 라이선스 점검). mock 모드에 **단계 구성이 다른 예시 Agent 2개**(알람 분석 7단계 / 테스트 실패 분석 5단계 + A2A 위임 + 추가 정보 요청) |
-| 백엔드 | `mvnw test` — 가짜 Agent 2개 + 꺼진 Agent 1개: manifest 병합, Agent 별 라우팅, 404/503, 입력 검증, SSE 도착 간격, 오류 전달 |
-| 통합 | `start.cmd -Mode live -FakeAgent` — 가짜 Agent 2개(8100, 8101) + 백엔드 + 웹 |
+| 웹 | `npm run build` (타입 검사 + 빌드 + 라이선스 점검). mock 모드: `web/src/examples` 가 있으면 **단계 구성이 다른 예시 Agent 2개**(알람 분석 7단계 / 테스트 실패 분석 5단계 + A2A 위임 + 추가 정보 요청), 없으면 기본 예시 Agent 1개 |
+| 중계 서버 | Node: `start.ps1 -FakeAgent` + `contract/check_agent.py` · Spring: `mvnw test` — 가짜 Agent 2개 + 꺼진 Agent 1개: manifest 병합, Agent 별 라우팅, 404/503, 입력 검증, SSE 도착 간격, 오류 전달 |
+| 통합 | `start.cmd -FakeAgent` (Node) / `start.cmd -FakeAgent -Backend spring` — 가짜 Agent 2개 + 중계 서버 + 웹 |
+| Agent 계약 | `python contract/check_agent.py <주소>` — 실제로 호출해 빠진 필드·잘못된 값만 출력 |
 | 모션 | `/motion-lab` (모든 테마 × 상태 × 3·5·7 단계) |
 
 ## 9. 알려진 한계와 다음 일

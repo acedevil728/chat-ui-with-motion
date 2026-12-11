@@ -1,4 +1,4 @@
-package com.pht.agentui.agent;
+package com.agentui.agent;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -13,8 +13,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
-import com.pht.agentui.config.AgentProperties;
-import com.pht.agentui.config.AgentProperties.Entry;
+import com.agentui.config.AgentProperties;
+import com.agentui.config.AgentProperties.Entry;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;

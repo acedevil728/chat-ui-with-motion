@@ -1,4 +1,4 @@
-package com.pht.agentui.agent;
+package com.agentui.agent;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -16,7 +16,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
-import com.pht.agentui.config.AgentProperties;
+import com.agentui.config.AgentProperties;
 
 /**
  * Agent 서비스 호출. 응답 본문은 해석하지 않고 그대로 돌려준다 (계약의 기준은 Agent 쪽).
